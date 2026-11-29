@@ -62,8 +62,19 @@ class SetupRepository extends ChangeNotifier {
 
   Future<void> chooseEncrypted(String securityKey) => _run(() async {
     await _pod.setUpEncryption(securityKey);
+    await _handOn(securityKey);
     await _settle(const SetupState.ready(DataProtection.encrypted));
   });
+
+  // The pod has accepted [securityKey]: whoever keeps the device copy
+  // learns it now. What goes wrong there is not set-up's failure.
+  Future<void> _handOn(String securityKey) async {
+    try {
+      await onSecurityKey?.call(securityKey);
+    } on Object {
+      // The copy is then simply not kept under this key.
+    }
+  }
 
   Future<void> choosePlain() => _run(() async {
     await _pod.setUpPlain();
@@ -72,6 +83,7 @@ class SetupRepository extends ChangeNotifier {
 
   Future<void> unlock(String securityKey) => _run(() async {
     await _pod.unlock(securityKey);
+    await _handOn(securityKey);
     await _settle(const SetupState.ready(DataProtection.encrypted));
   });
 
@@ -94,6 +106,7 @@ class SetupRepository extends ChangeNotifier {
   Future<KeyChangeOutcome> changeKey(String currentKey, String newKey) async {
     try {
       await _pod.changeKey(currentKey, newKey);
+      await _handOn(newKey);
       return KeyChangeOutcome.changed;
     } on PodWrongKeyException {
       return KeyChangeOutcome.wrongKey;
