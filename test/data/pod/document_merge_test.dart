@@ -198,13 +198,7 @@ void main() {
           at: earlier,
           from: from,
         ),
-        did(
-          (d) => d.withShoppingItem(
-            const ShoppingItem(name: 'Milk', bought: true),
-          ),
-          at: later,
-          from: from,
-        ),
+        did((d) => d.toggleBought('Milk'), at: later, from: from),
         from: from,
       );
       expect(

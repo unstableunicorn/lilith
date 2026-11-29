@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:lilith/data/pod/document_merge.dart';
 import 'package:lilith/domain/app_mode.dart';
 import 'package:lilith/domain/body_signs.dart';
 import 'package:lilith/domain/daily_log.dart';
@@ -114,8 +115,26 @@ class HealthDocumentCodec {
 
   static const int currentVersion = 8;
 
+  /// The document's own name for the edit times. Optional, and an older
+  /// app simply leaves it out when it writes: no version bump.
+  static const String _edited = 'edited';
+
   /// When each separately merged piece of the document was last changed.
-  EditTimes decodeEdits(String content) => {};
+  /// A document that cannot be read, or has none, gives none.
+  EditTimes decodeEdits(String content) {
+    try {
+      final doc = jsonDecode(content);
+      final edited = doc is Map ? doc[_edited] : null;
+      if (edited is! Map) return {};
+      return {
+        for (final MapEntry(:key, :value) in edited.entries)
+          if (key is String && value is String)
+            key: ?DateTime.tryParse(value)?.toUtc(),
+      };
+    } on FormatException {
+      return {};
+    }
+  }
 
   /// [edits] with [at] for every piece that differs between [before] and
   /// [after], and nothing for a piece that is gone.
@@ -124,19 +143,46 @@ class HealthDocumentCodec {
     required HealthData after,
     required EditTimes edits,
     required DateTime at,
-  }) => edits;
+  }) => stampPieces(
+    before: piecesOf(_document(before)),
+    after: piecesOf(_document(after)),
+    edits: edits,
+    at: at,
+  );
 
-  /// What two devices made of [base], brought together piece by piece.
+  /// What two devices made of [base], brought together piece by piece: one
+  /// that changed on one side only is taken from there; changed on both,
+  /// the newer change wins and an edit beats a deletion.
   ({HealthData data, EditTimes edits}) merge({
     required HealthData base,
     required HealthData device,
     required HealthData pod,
     required EditTimes deviceEdits,
     required EditTimes podEdits,
-  }) => (data: device, edits: deviceEdits);
+  }) {
+    final merged = mergePieces(
+      base: piecesOf(_document(base)),
+      device: piecesOf(_document(device)),
+      pod: piecesOf(_document(pod)),
+      deviceEdits: deviceEdits,
+      podEdits: podEdits,
+    );
+    // Through text and back, so the pieces are read as a stored document's.
+    final doc = jsonDecode(jsonEncode(documentOf(merged.pieces)));
+    return (data: _read(doc as Map<String, dynamic>), edits: merged.edits);
+  }
 
   String encode(HealthData data, {EditTimes edits = const {}}) => jsonEncode({
     'version': currentVersion,
+    ..._document(data),
+    if (edits.isNotEmpty)
+      _edited: {
+        for (final MapEntry(:key, :value) in edits.entries)
+          key: value.toUtc().toIso8601String(),
+      },
+  });
+
+  Map<String, dynamic> _document(HealthData data) => {
     'readings': [for (final r in data.readings) r.toJson()],
     'periods': [for (final p in data.periods) p.toJson()],
     'dailyLogs': [for (final l in data.dailyLogs) l.toJson()],
@@ -155,13 +201,27 @@ class HealthDocumentCodec {
       // start out shown.
       'logGroupsOffered': [for (final g in LogGroup.values) g.name],
     },
-  });
+  };
 
   /// Reads any supported version; blank content is an empty document.
   HealthData decode(String content) {
     if (content.trim().isEmpty) return HealthData.empty;
     try {
-      final doc = migrate(jsonDecode(content) as Map<String, dynamic>);
+      return _read(migrate(jsonDecode(content) as Map<String, dynamic>));
+    } on UnsupportedDocumentVersionException {
+      rethrow;
+    } on FormatException catch (e) {
+      throw MalformedDocumentException(e);
+      // A document of the wrong shape is a bad document, not a bug here.
+      // ignore: avoid_catching_errors
+    } on TypeError catch (e) {
+      throw MalformedDocumentException(e);
+    }
+  }
+
+  /// The data in [doc], a document of the current version.
+  HealthData _read(Map<String, dynamic> doc) {
+    {
       final profile = doc['profile'];
       // A miscarriage was once a life factor; it is now logged on its day.
       final onceFactors = legacyMiscarriageDays(
@@ -193,14 +253,6 @@ class HealthDocumentCodec {
       return onceFactors.isEmpty
           ? data
           : data.withMiscarriageDays([...data.miscarriageDays, ...onceFactors]);
-    } on UnsupportedDocumentVersionException {
-      rethrow;
-    } on FormatException catch (e) {
-      throw MalformedDocumentException(e);
-      // A document of the wrong shape is a bad document, not a bug here.
-      // ignore: avoid_catching_errors
-    } on TypeError catch (e) {
-      throw MalformedDocumentException(e);
     }
   }
 
