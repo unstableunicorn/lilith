@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/pod/pod_session_service.dart';
+import 'package:lilith/data/pod/provider_probe.dart';
 import 'package:lilith/data/pod/solid_client.dart';
 import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/domain/pod_provider.dart';
@@ -60,9 +61,22 @@ PodException? authFailureFor(Object error, {required bool isWeb}) =>
     };
 
 class SolidPodSessionService implements PodSessionService {
-  SolidPodSessionService(this._settings);
+  SolidPodSessionService(
+    this._settings, {
+    this.guardsRestore = false,
+    this.reachable = providerReachable,
+  });
 
   final SettingsStore _settings;
+
+  /// Whether [restore] first checks that the provider can be reached. The
+  /// library forgets the saved session when a restore fails for any reason,
+  /// no network included, so where the app is meant to start without one a
+  /// restore must not be tried then.
+  final bool guardsRestore;
+
+  /// Whether a provider answers; replaced in tests.
+  final Future<bool> Function(Uri server) reachable;
   late final SolidOidcConfig _config = solidOidcConfigFor(
     isWeb: kIsWeb,
     base: Uri.base,
@@ -79,6 +93,12 @@ class SolidPodSessionService implements PodSessionService {
   @override
   Future<PodSession?> restore() async {
     await solidPodReady;
+    if (guardsRestore) {
+      final saved = await _settings.readProvider();
+      if (saved != null && !await reachable(saved.serverUrl)) {
+        throw const PodUnavailableException('the provider cannot be reached');
+      }
+    }
     final data = await _auth.tryRestoreSession();
     if (data == null) return null;
     await _register(data);
