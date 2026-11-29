@@ -29,6 +29,8 @@ class SessionRepository extends ChangeNotifier {
   bool _restoring = false;
   bool _loggingIn = false;
   bool _connected = false;
+  // The provider answered, and had no session for this device.
+  bool _refused = false;
   Future<bool>? _connecting;
 
   PodSession? get session => _session;
@@ -44,7 +46,7 @@ class SessionRepository extends ChangeNotifier {
 
   /// Whether the provider answered that the session is gone, so only a new
   /// sign-in connects again. False while it simply cannot be reached.
-  bool get needsSignIn => false;
+  bool get needsSignIn => _session != null && !_connected && _refused;
 
   /// Brings back a saved session, or at least the last chosen provider.
   /// A remembered login is the session at once; the provider is asked after.
@@ -61,7 +63,13 @@ class SessionRepository extends ChangeNotifier {
         await reconnect();
         return;
       }
-      await _adopt(await _auth.restore());
+      PodSession? restored;
+      try {
+        restored = await _auth.restore();
+      } on PodUnavailableException {
+        // No network: nobody is signed in until the provider can be asked.
+      }
+      await _adopt(restored);
       _provider =
           _session?.provider ?? await _settings.readProvider() ?? _provider;
     } finally {
@@ -81,7 +89,11 @@ class SessionRepository extends ChangeNotifier {
   Future<bool> _reconnect() async {
     try {
       final confirmed = await _auth.restore();
-      if (confirmed == null) return false;
+      _refused = confirmed == null;
+      if (confirmed == null) {
+        notifyListeners();
+        return false;
+      }
       await _adopt(confirmed);
       _provider = confirmed.provider;
       notifyListeners();
@@ -135,12 +147,19 @@ class SessionRepository extends ChangeNotifier {
     return true;
   }
 
+  /// Signs out. Where the login is remembered, the device forgets it even
+  /// when the provider cannot be told, as with no network.
   Future<void> logout() async {
-    await _auth.logout();
+    try {
+      await _auth.logout();
+    } on Object {
+      if (!remembersLogin) rethrow;
+    }
     await onLogout?.call();
     if (remembersLogin) await _settings.clearSession();
     _session = null;
     _connected = false;
+    _refused = false;
     notifyListeners();
   }
 }

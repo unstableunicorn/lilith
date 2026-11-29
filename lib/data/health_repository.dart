@@ -103,6 +103,7 @@ class HealthRepository extends ChangeNotifier {
     if (!_loaded) await _startFromCopy();
     final String? content;
     try {
+      await _connect();
       content = await _pod.read(documentPath);
     } on PodNotLoggedInException {
       _stopped(SyncBlock.signIn, otherwise: RepositoryError.notLoggedIn);
@@ -210,6 +211,7 @@ class HealthRepository extends ChangeNotifier {
       notifyListeners();
     }
     try {
+      await _connect();
       await _pod.write(
         documentPath,
         _codec.encode(sent),
@@ -238,6 +240,19 @@ class HealthRepository extends ChangeNotifier {
     }
     _sending = false;
     notifyListeners();
+  }
+
+  /// Has the session confirmed before the pod is tried. What stands in the
+  /// way is thrown as the failure the pod itself would give.
+  Future<void> _connect() async {
+    switch (await connect?.call()) {
+      case SyncBlock.signIn:
+        throw const PodNotLoggedInException();
+      case SyncBlock.network:
+        throw const PodUnavailableException('the provider cannot be reached');
+      case null:
+        return;
+    }
   }
 
   /// Brings the device copy up to date with the data and [hasUnsent].

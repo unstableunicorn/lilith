@@ -8,4 +8,17 @@ Future<bool> providerReachable(
   Uri server, {
   http.Client? client,
   Duration timeout = const Duration(seconds: 8),
-}) async => true;
+}) async {
+  final own = client == null ? http.Client() : null;
+  try {
+    await (client ?? own!)
+        .get(server.resolve('/.well-known/openid-configuration'))
+        .timeout(timeout);
+    return true;
+  } on Object {
+    // No route, no name, no answer in time: all the same to the caller.
+    return false;
+  } finally {
+    own?.close();
+  }
+}
