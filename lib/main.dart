@@ -109,6 +109,19 @@ void main() {
   );
 }
 
+/// What set-up calls with the security key: it goes to the device copy of
+/// whoever is signed in, when one is kept.
+Future<void> Function(String securityKey) securityKeyHandler(
+  SessionRepository session,
+  DeviceCopy? Function(PodSession session) deviceCopyFor,
+) => (securityKey) async {};
+
+/// [make], but one copy object per person for as long as the app runs: the
+/// object knows whether its copy will outlast a sign-out.
+DeviceCopy? Function(PodSession session) oneCopyEach(
+  DeviceCopy? Function(PodSession session) make,
+) => make;
+
 abstract final class AppKeys {
   static const Key restoring = Key('app.restoring');
 }

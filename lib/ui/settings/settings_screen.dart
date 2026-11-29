@@ -28,6 +28,9 @@ abstract final class SettingsKeys {
   static const Key securityKey = Key('settings.securityKey');
   static const Key appLock = Key('settings.appLock');
   static const Key appLockBiometrics = Key('settings.appLockBiometrics');
+  static const Key removeFromDevice = Key('settings.removeFromDevice');
+  static const Key removeConfirm = Key('settings.removeFromDevice.yes');
+  static const Key removeCancel = Key('settings.removeFromDevice.no');
   static Key mode(AppMode m) => Key('settings.mode.${m.name}');
   static Key logGroup(LogGroup g) => Key('settings.logGroup.${g.name}');
 }
