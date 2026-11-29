@@ -1,16 +1,9 @@
 // The one source of truth for the user's health data while the app runs.
 //
-// Holds a HealthData value, loads it from the pod document once, and after
-// every change brings the pod's document up to date. Screens listen for
-// changes.
-//
-// A save never replaces the pod's document blindly: it reads it first and
-// merges, piece by piece, what this device changed with what another
-// device changed since the two last agreed.
-//
-// With a device copy the app also works when the pod cannot be reached: it
-// starts from the copy, keeps every change there first, and sends what the
-// pod has not been given when it answers again.
+// Loads the pod document once and, after every change, reads it again and
+// merges before writing, so another device's changes are kept. With a
+// device copy it also works when the pod cannot be reached: changes are
+// kept there first and sent when the pod answers.
 
 import 'package:flutter/foundation.dart';
 import 'package:lilith/data/device_copy.dart';
@@ -83,7 +76,7 @@ class HealthRepository extends ChangeNotifier {
   bool _sending = false;
   SyncBlock? _blockedBy;
   Future<void>? _syncing;
-  Future<void> _sends = Future.value();
+  Future<void>? _lastSend;
 
   HealthData get data => _data;
   bool get isLoaded => _loaded;
@@ -240,9 +233,16 @@ class HealthRepository extends ChangeNotifier {
   /// Brings the pod up to date, one send at a time. [seen] is the pod's
   /// document when it was read a moment ago, so it is not read twice.
   Future<void> _send({({String? content})? seen}) {
-    final send = _sends.then((_) => _sendOnce(seen));
-    _sends = send;
-    return send;
+    // Queued only behind a send that is under way, never behind one long
+    // done: a finished future from elsewhere is not something to wait on.
+    final before = _lastSend;
+    late final Future<void> send;
+    send =
+        (before == null ? _sendOnce(seen) : before.then((_) => _sendOnce(seen)))
+            .whenComplete(() {
+              if (identical(_lastSend, send)) _lastSend = null;
+            });
+    return _lastSend = send;
   }
 
   /// Reads the pod, merges this device's changes with what is there, writes
