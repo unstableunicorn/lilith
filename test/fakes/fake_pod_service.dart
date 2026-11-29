@@ -20,6 +20,9 @@ class FakePodService implements PodService {
   /// The encrypted flag of each write, in order.
   final List<bool> encryptedWrites = [];
 
+  /// Runs as each write starts, before it succeeds or fails.
+  void Function()? onWrite;
+
   @override
   Future<String?> read(String path) async {
     reads++;
@@ -34,6 +37,7 @@ class FakePodService implements PodService {
     required bool encrypted,
   }) async {
     writes++;
+    onWrite?.call();
     encryptedWrites.add(encrypted);
     if (failWrites case final e?) throw e;
     documents[path] = content;

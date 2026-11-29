@@ -4,6 +4,7 @@
 // the whole document back after every change. Screens listen for changes.
 
 import 'package:flutter/foundation.dart';
+import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/pod/health_document_codec.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/domain/data_protection.dart';
@@ -21,12 +22,37 @@ enum RepositoryError {
   notLoaded,
 }
 
+/// What keeps the device's changes from reaching the pod.
+enum SyncBlock {
+  /// The pod cannot be reached.
+  network,
+
+  /// The session is gone; the user has to sign in again.
+  signIn,
+}
+
 class HealthRepository extends ChangeNotifier {
   HealthRepository(
     this._pod, {
     required this.protection,
+    this.deviceCopy,
     HealthDocumentCodec? codec,
   }) : _codec = codec ?? const HealthDocumentCodec();
+
+  /// The copy kept on the device; null where there is none, as on the web.
+  final DeviceCopy? deviceCopy;
+
+  /// Whether the device holds changes the pod has not been given.
+  bool get hasUnsent => false;
+
+  /// Why the pod is not up to date with the device, if it is not.
+  SyncBlock? get blockedBy => null;
+
+  /// Whether unsent changes are on their way to the pod right now.
+  bool get isSending => false;
+
+  /// Sends what is unsent, or reads the pod again after a start without it.
+  Future<void> sync() async {}
 
   /// How the document is stored; it decides the document's path and whether
   /// writes are encrypted.
