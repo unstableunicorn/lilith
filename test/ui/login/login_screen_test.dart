@@ -37,7 +37,12 @@ void main() {
 
   testWidgets('shows the Lilith picture, as decoration only', (tester) async {
     await pump(tester);
-    final picture = tester.widget<Image>(find.byKey(LoginKeys.picture));
+    final picture = tester.widget<Image>(
+      find.descendant(
+        of: find.byKey(LoginKeys.picture),
+        matching: find.byType(Image),
+      ),
+    );
     expect(picture.image, const AssetImage(LoginScreen.pictureAsset));
     expect(picture.excludeFromSemantics, isTrue);
   });
