@@ -81,6 +81,8 @@ class EncryptedDeviceCopy implements DeviceCopy {
       return DeviceDocument(
         content: json['content'] as String,
         unsent: json['unsent'] as bool,
+        // Absent in a copy written before merging, and while in step.
+        base: json['base'] as String?,
       );
     } on Object catch (e) {
       // The type alone: the cause may quote the data.
@@ -99,7 +101,11 @@ class EncryptedDeviceCopy implements DeviceCopy {
       final nonce = _bytes(_nonceLength);
       final sealed = _cipher(secret).encryptBytes(
         utf8.encode(
-          jsonEncode({'unsent': document.unsent, 'content': document.content}),
+          jsonEncode({
+            'unsent': document.unsent,
+            'content': document.content,
+            'base': ?document.base,
+          }),
         ),
         iv: IV(nonce),
         associatedData: utf8.encode(webId),

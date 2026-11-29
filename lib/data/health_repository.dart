@@ -1,11 +1,9 @@
 // The one source of truth for the user's health data while the app runs.
 //
-// Holds a HealthData value, loads it from the pod document once, and writes
-// the whole document back after every change. Screens listen for changes.
-//
-// With a device copy the app also works when the pod cannot be reached: it
-// starts from the copy, keeps every change there first, and sends what the
-// pod has not been given when it answers again.
+// Loads the pod document once and, after every change, reads it again and
+// merges before writing, so another device's changes are kept. With a
+// device copy it also works when the pod cannot be reached: changes are
+// kept there first and sent when the pod answers.
 
 import 'package:flutter/foundation.dart';
 import 'package:lilith/data/device_copy.dart';
@@ -41,8 +39,12 @@ class HealthRepository extends ChangeNotifier {
     required this.protection,
     this.deviceCopy,
     this.connect,
+    this.now = DateTime.now,
     HealthDocumentCodec? codec,
   }) : _codec = codec ?? const HealthDocumentCodec();
+
+  /// The clock a change is timed by, injected so tests pick the time.
+  final DateTime Function() now;
 
   /// Makes sure the provider has confirmed the session before the pod is
   /// tried; answers what stands in the way, or null when nothing does.
@@ -61,6 +63,11 @@ class HealthRepository extends ChangeNotifier {
   String get documentPath => protection.documentPath;
 
   HealthData _data = HealthData.empty;
+  // When each piece of the data was last changed, as far as is known.
+  EditTimes _edits = {};
+  // What the pod was last known to hold: where a merge starts from. Null
+  // when that was never recorded.
+  HealthData? _base;
   bool _loaded = false;
   bool _isLoading = false;
   Future<void>? _inFlight;
@@ -69,6 +76,7 @@ class HealthRepository extends ChangeNotifier {
   bool _sending = false;
   SyncBlock? _blockedBy;
   Future<void>? _syncing;
+  Future<void>? _lastSend;
 
   HealthData get data => _data;
   bool get isLoaded => _loaded;
@@ -126,12 +134,14 @@ class HealthRepository extends ChangeNotifier {
       return;
     }
     _blockedBy = null;
-    // The device's changes win over the pod's document as a whole.
+    // What this device owes is merged with what the pod has now.
     if (_unsent) {
-      await _send();
+      await _send(seen: (content: content));
       return;
     }
     _data = onPod;
+    _edits = content == null ? {} : _codec.decodeEdits(content);
+    _base = onPod;
     _loaded = true;
     await _keep();
   }
@@ -144,7 +154,9 @@ class HealthRepository extends ChangeNotifier {
       final kept = await copy.read();
       if (kept == null) return;
       _data = _codec.decode(kept.content);
+      _edits = _codec.decodeEdits(kept.content);
       _unsent = kept.unsent;
+      _base = _baseOf(kept);
       _loaded = true;
       notifyListeners();
     } on DeviceCopyException {
@@ -153,6 +165,21 @@ class HealthRepository extends ChangeNotifier {
       // Not a document: the same.
     } on UnsupportedDocumentVersionException {
       // Written by a newer app: the same.
+    }
+  }
+
+  // What the pod last had, going by the copy: recorded while changes are
+  // owed, the copy itself when none are.
+  HealthData? _baseOf(DeviceDocument kept) {
+    if (!kept.unsent) return _data;
+    final base = kept.base;
+    if (base == null) return null;
+    try {
+      return _codec.decode(base);
+    } on MalformedDocumentException {
+      return null;
+    } on UnsupportedDocumentVersionException {
+      return null;
     }
   }
 
@@ -166,7 +193,7 @@ class HealthRepository extends ChangeNotifier {
     }
   }
 
-  /// Applies [change] to the data and writes the document back. With a
+  /// Applies [change] to the data and brings the pod up to date. With a
   /// device copy the change is kept there first, and a pod that cannot be
   /// reached is no error. Otherwise, on a failed write the change is kept in
   /// memory and [error] says so.
@@ -178,6 +205,7 @@ class HealthRepository extends ChangeNotifier {
     }
     final next = change(_data);
     if (next == _data) return;
+    _edits = _codec.stamp(before: _data, after: next, edits: _edits, at: now());
     _data = next;
     _error = null;
     if (deviceCopy != null) _unsent = true;
@@ -202,9 +230,26 @@ class HealthRepository extends ChangeNotifier {
     return _syncing = work.whenComplete(() => _syncing = null);
   }
 
-  /// Writes the data to the pod and records how that went.
-  Future<void> _send() async {
+  /// Brings the pod up to date, one send at a time. [seen] is the pod's
+  /// document when it was read a moment ago, so it is not read twice.
+  Future<void> _send({({String? content})? seen}) {
+    // Queued only behind a send that is under way, never behind one long
+    // done: a finished future from elsewhere is not something to wait on.
+    final before = _lastSend;
+    late final Future<void> send;
+    send =
+        (before == null ? _sendOnce(seen) : before.then((_) => _sendOnce(seen)))
+            .whenComplete(() {
+              if (identical(_lastSend, send)) _lastSend = null;
+            });
+    return _lastSend = send;
+  }
+
+  /// Reads the pod, merges this device's changes with what is there, writes
+  /// the result, and records how that went. Never throws.
+  Future<void> _sendOnce(({String? content})? seen) async {
     final sent = _data;
+    final sentEdits = _edits;
     final keepsCopy = deviceCopy != null;
     if (keepsCopy) {
       _sending = true;
@@ -212,17 +257,45 @@ class HealthRepository extends ChangeNotifier {
     }
     try {
       await _connect();
+      final content = seen == null
+          ? await _pod.read(documentPath)
+          : seen.content;
+      // A pod with no document gets this one whole: there is nothing there
+      // to merge with, and nothing was deleted either.
+      final merged = content == null
+          ? (data: sent, edits: sentEdits)
+          : _codec.merge(
+              base: _base ?? HealthData.empty,
+              device: sent,
+              pod: _codec.decode(content),
+              deviceEdits: sentEdits,
+              podEdits: _codec.decodeEdits(content),
+            );
       await _pod.write(
         documentPath,
-        _codec.encode(sent),
+        _codec.encode(merged.data, edits: merged.edits),
         encrypted: protection == DataProtection.encrypted,
       );
       _blockedBy = null;
-      // A change made while this was on its way is still owed.
-      if (keepsCopy && _data == sent) {
+      _base = merged.data;
+      if (_data == sent) {
+        _data = merged.data;
+        _edits = merged.edits;
         _unsent = false;
-        await _keep();
+      } else {
+        // A change made while this was on its way is still owed; it is
+        // carried over onto what the pod now has.
+        final carried = _codec.merge(
+          base: sent,
+          device: _data,
+          pod: merged.data,
+          deviceEdits: _edits,
+          podEdits: merged.edits,
+        );
+        _data = carried.data;
+        _edits = carried.edits;
       }
+      await _keep();
     } on PodNotLoggedInException {
       if (keepsCopy) {
         _blockedBy = SyncBlock.signIn;
@@ -237,6 +310,11 @@ class HealthRepository extends ChangeNotifier {
       }
     } on PodException {
       _error = RepositoryError.saveFailed;
+      // The pod's document is not one this app may write over.
+    } on MalformedDocumentException {
+      _error = RepositoryError.malformed;
+    } on UnsupportedDocumentVersionException {
+      _error = RepositoryError.newerVersion;
     }
     _sending = false;
     notifyListeners();
@@ -255,11 +333,17 @@ class HealthRepository extends ChangeNotifier {
     }
   }
 
-  /// Brings the device copy up to date with the data and [hasUnsent].
+  /// Brings the device copy up to date with the data, [hasUnsent] and,
+  /// while changes are owed, what the pod last had.
   Future<void> _keep() async {
+    final base = _base;
     try {
       await deviceCopy?.write(
-        DeviceDocument(content: _codec.encode(_data), unsent: _unsent),
+        DeviceDocument(
+          content: _codec.encode(_data, edits: _edits),
+          unsent: _unsent,
+          base: _unsent && base != null ? _codec.encode(base) : null,
+        ),
       );
     } on DeviceCopyException {
       // The data is still in memory and goes to the pod as usual.
