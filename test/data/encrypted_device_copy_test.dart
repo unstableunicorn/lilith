@@ -71,6 +71,24 @@ void main() {
     expect(await copyFor(me).read(), sent);
   });
 
+  test('what the pod last had is kept with it, and is as unreadable', () async {
+    const owed = DeviceDocument(
+      content: 'now',
+      unsent: true,
+      base: '{"note": "a very secret base"}',
+    );
+    await copyFor(me).write(owed);
+    final back = await copyFor(me).read();
+    expect(back, owed);
+    expect(back!.base, owed.base);
+    expect(files.held.values.single, isNot(contains('secret')));
+  });
+
+  test('a copy written before that was kept still opens', () async {
+    await copyFor(me).write(document);
+    expect((await copyFor(me).read())!.base, isNull);
+  });
+
   test(
     'the file holds nothing readable: not the data, not who it is',
     () async {
