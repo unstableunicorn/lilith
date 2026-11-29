@@ -22,10 +22,14 @@ abstract final class LoginKeys {
   static const Key errorDetail = Key('login.errorDetail');
   static const Key manage = Key('login.manage');
   static const Key androidApp = Key('login.androidApp');
+  static const Key picture = Key('login.picture');
 }
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({this.offerAndroidApp = kIsWeb, super.key});
+
+  /// The Lilith picture at the top of the page.
+  static const String pictureAsset = 'assets/images/lilith.png';
 
   /// Whether to point at the Android download: on the web, where the
   /// visitor may be on a phone, not inside the Android app itself.
@@ -53,6 +57,8 @@ class _LoginView extends StatelessWidget {
     return PageScaffold(
       title: 'Lilith',
       children: [
+        const AppPicture(key: LoginKeys.picture, LoginScreen.pictureAsset),
+        const SizedBox(height: Space.lg),
         const SectionHeading('Where is your pod?'),
         RadioGroup<Object>(
           groupValue: vm.isCustom ? _other : vm.selected,

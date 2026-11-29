@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/session_repository.dart';
@@ -31,6 +33,28 @@ void main() {
     await tester.tap(find.byKey(LoginKeys.other));
     await tester.pump();
     await expectAccessible(tester);
+  });
+
+  testWidgets('shows the Lilith picture, as decoration only', (tester) async {
+    await pump(tester);
+    final picture = tester.widget<Image>(
+      find.descendant(
+        of: find.byKey(LoginKeys.picture),
+        matching: find.byType(Image),
+      ),
+    );
+    expect(picture.image, const AssetImage(LoginScreen.pictureAsset));
+    expect(picture.excludeFromSemantics, isTrue);
+  });
+
+  test('the picture is in the app, and small enough for a first page', () {
+    final file = File(LoginScreen.pictureAsset);
+    expect(file.existsSync(), isTrue);
+    expect(file.lengthSync(), lessThan(200 * 1024));
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains('- ${LoginScreen.pictureAsset}'),
+    );
   });
 
   testWidgets('offers every built-in provider and another one', (tester) async {
@@ -146,6 +170,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Below the picture and the providers, so a scroll away on a small page.
+    await tester.scrollUntilVisible(
+      find.byKey(LoginKeys.androidApp),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(LoginKeys.androidApp));
     expect(downloads.opened, [AppLinks.androidApk]);
     expect(urls.opened, isEmpty);

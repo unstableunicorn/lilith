@@ -54,13 +54,16 @@ class LocalNotificationService implements NotificationService {
 
   static const String _channel = 'reminders';
 
+  /// The drawable the Android status bar shows.
+  static const String androidIcon = 'ic_notification';
+
   /// Prepares the plugin once; every call waits for it. A button that
   /// launched the app is passed on once listeners are there.
   Future<void> _init() => _ready ??= () async {
     tzdata.initializeTimeZones();
     await _plugin.initialize(
       settings: InitializationSettings(
-        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: const AndroidInitializationSettings(androidIcon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -173,6 +176,7 @@ class LocalNotificationService implements NotificationService {
           _channel,
           'Reminders',
           channelDescription: 'Reminders about your period, shares and logging',
+          icon: androidIcon,
           actions: [for (final a in reminder.actions) _button(a)],
         ),
         iOS: DarwinNotificationDetails(
