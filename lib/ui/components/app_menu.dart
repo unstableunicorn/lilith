@@ -18,6 +18,10 @@ enum AppMenuAction { profile, settings, about, androidApp, logout }
 abstract final class AppMenuKeys {
   static const Key button = Key('appMenu.button');
   static Key item(AppMenuAction a) => Key('appMenu.${a.name}');
+
+  /// The two answers when logging out would lose changes.
+  static const Key stay = Key('appMenu.logout.stay');
+  static const Key discard = Key('appMenu.logout.discard');
 }
 
 class AppMenu extends StatelessWidget {
