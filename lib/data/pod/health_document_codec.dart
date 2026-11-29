@@ -15,6 +15,11 @@ import 'package:lilith/domain/shopping_item.dart';
 import 'package:lilith/domain/temperature_reading.dart';
 import 'package:lilith/domain/wearable_night.dart';
 
+/// When each separately merged piece of a document was last changed, by the
+/// piece's key. Kept in the document so two devices can tell the newer of
+/// two changes to the same piece.
+typedef EditTimes = Map<String, DateTime>;
+
 /// The document could not be read as a health document.
 class MalformedDocumentException implements Exception {
   const MalformedDocumentException(this.cause);
@@ -109,7 +114,28 @@ class HealthDocumentCodec {
 
   static const int currentVersion = 8;
 
-  String encode(HealthData data) => jsonEncode({
+  /// When each separately merged piece of the document was last changed.
+  EditTimes decodeEdits(String content) => {};
+
+  /// [edits] with [at] for every piece that differs between [before] and
+  /// [after], and nothing for a piece that is gone.
+  EditTimes stamp({
+    required HealthData before,
+    required HealthData after,
+    required EditTimes edits,
+    required DateTime at,
+  }) => edits;
+
+  /// What two devices made of [base], brought together piece by piece.
+  ({HealthData data, EditTimes edits}) merge({
+    required HealthData base,
+    required HealthData device,
+    required HealthData pod,
+    required EditTimes deviceEdits,
+    required EditTimes podEdits,
+  }) => (data: device, edits: deviceEdits);
+
+  String encode(HealthData data, {EditTimes edits = const {}}) => jsonEncode({
     'version': currentVersion,
     'readings': [for (final r in data.readings) r.toJson()],
     'periods': [for (final p in data.periods) p.toJson()],
