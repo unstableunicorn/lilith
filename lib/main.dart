@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:lilith/data/app_lock_repository.dart';
 import 'package:lilith/data/biometrics.dart';
 import 'package:lilith/data/contraception_reminder_repository.dart';
+import 'package:lilith/data/device_copy.dart';
+import 'package:lilith/data/device_storage.dart';
+import 'package:lilith/data/encrypted_device_copy.dart';
 import 'package:lilith/data/export/pdf_report.dart';
 import 'package:lilith/data/export/share_file.dart';
 import 'package:lilith/data/health_repository.dart';
@@ -30,6 +33,7 @@ import 'package:lilith/data/session_repository.dart';
 import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/data/setup_repository.dart';
 import 'package:lilith/data/share_repository.dart';
+import 'package:lilith/data/sync_driver.dart';
 import 'package:lilith/data/wearable/wearable_repository.dart';
 import 'package:lilith/data/wearable/wearable_source.dart';
 import 'package:lilith/domain/data_protection.dart';
@@ -59,19 +63,34 @@ void main() {
   final notifications = kIsWeb
       ? const NoNotificationService()
       : LocalNotificationService();
+  // A phone keeps a copy of the data and who signed in, so the app works
+  // with no network. The website is expected to need one.
+  const worksOffline = !kIsWeb;
   final session = SessionRepository(
-    SolidPodSessionService(settings),
+    SolidPodSessionService(settings, guardsRestore: worksOffline),
     settings,
+    remembersLogin: worksOffline,
     onLogout: () async {
       await cancelPeriodReminders(notifications);
       await cancelContraceptionReminders(notifications);
     },
   );
   unawaited(session.restore());
+  final files = AppFolderFiles();
   runApp(
     LilithApp(
       session: session,
-      setup: SetupRepository(const SolidPodSetupService()),
+      setup: SetupRepository(
+        const SolidPodSetupService(),
+        memory: worksOffline ? settings : null,
+      ),
+      deviceCopyFor: (who) => worksOffline
+          ? EncryptedDeviceCopy(
+              webId: who.webId,
+              files: files,
+              keys: const KeyStoreKeys(),
+            )
+          : null,
       podFor: (provider) => SolidPodService(provider: provider),
       shareService: const SolidShareService(),
       shareReader: const SolidShareReader(),
@@ -111,8 +130,15 @@ class LilithApp extends StatelessWidget {
     required this.browserHistory,
     this.biometrics = const NoBiometrics(),
     this.now = DateTime.now,
+    this.deviceCopyFor = _noDeviceCopy,
     super.key,
   });
+
+  static DeviceCopy? _noDeviceCopy(PodSession _) => null;
+
+  /// The copy of a person's data kept on this device, so the app works with
+  /// no network; null where there is none, as on the web.
+  final DeviceCopy? Function(PodSession session) deviceCopyFor;
 
   /// The fingerprint or face check for the app lock; none on the web.
   final Biometrics biometrics;
@@ -146,6 +172,7 @@ class LilithApp extends StatelessWidget {
       Provider<FileSharer>.value(value: shareFile),
       Provider<PdfReport>.value(value: pdfReport),
       Provider<PodService Function(PodProvider)>.value(value: podFor),
+      Provider<DeviceCopy? Function(PodSession)>.value(value: deviceCopyFor),
       Provider<ShareService>.value(value: shareService),
       Provider<ShareReader>.value(value: shareReader),
       Provider<SettingsStore>.value(value: settings),
@@ -291,6 +318,42 @@ class _RoutedAppState extends State<_RoutedApp> {
   );
 }
 
+/// While home shows, keeps trying to bring the pod up to date with the
+/// device: at an interval while something is owed, and when the app comes
+/// back to the front. Does nothing where there is no device copy.
+class _KeepInStep extends StatefulWidget {
+  const _KeepInStep({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepInStep> createState() => _KeepInStepState();
+}
+
+class _KeepInStepState extends State<_KeepInStep> {
+  SyncDriver? _driver;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    final health = context.read<HealthRepository>();
+    if (health.deviceCopy == null) return;
+    final driver = _driver = SyncDriver(health);
+    _lifecycle = AppLifecycleListener(onResume: driver.resumed);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    _driver?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Login, then set-up, then home. Set-up starts when a session appears and is
 /// forgotten when it goes.
 class _Root extends StatefulWidget {
@@ -328,10 +391,16 @@ class _RootState extends State<_Root> {
   // Reacts to the session changing: inspect the pod on login, reset on logout.
   void _follow(PodSession? current, SetupRepository setup) {
     if (current == _seen) return;
+    final before = _seen;
     _seen = current;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (current == null) {
+        // Signing out leaves none of that person's data on the device.
+        if (before != null) {
+          final copy = context.read<DeviceCopy? Function(PodSession)>()(before);
+          unawaited(copy?.clear());
+        }
         setup.reset();
         context.read<ShellTabs>().reset();
         // The next person to sign in here may use the app another way.
@@ -352,9 +421,16 @@ class _RootState extends State<_Root> {
     lazy: false,
     create: (context) {
       final podFor = context.read<PodService Function(PodProvider)>();
+      final session = context.read<SessionRepository>();
       final repo = HealthRepository(
         podFor(current.provider),
         protection: protection,
+        deviceCopy: context.read<DeviceCopy? Function(PodSession)>()(current),
+        // The pod answers only once the provider has confirmed the session.
+        connect: () async {
+          if (await session.reconnect()) return null;
+          return session.needsSignIn ? SyncBlock.signIn : SyncBlock.network;
+        },
       );
       unawaited(repo.load());
       return repo;
@@ -409,7 +485,7 @@ class _RootState extends State<_Root> {
               ),
               dispose: (_, repo) => repo.dispose(),
               // A new person says how they use Lilith before the tabs.
-              child: const ModeGate(child: AppShell()),
+              child: const _KeepInStep(child: ModeGate(child: AppShell())),
             ),
           ),
         ),

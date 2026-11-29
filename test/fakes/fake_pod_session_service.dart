@@ -27,9 +27,17 @@ class FakePodSessionService implements PodSessionService {
   @override
   Future<void> prepare(PodProvider provider) async => prepared.add(provider);
 
+  /// When set, restore() throws it, as with no network.
+  Object? failRestore;
+  int restores = 0;
+
   @override
   Future<PodSession?> restore() async {
+    restores++;
     if (restoreGate case final gate?) await gate.future;
+    // A test sets any kind of failure here.
+    // ignore: only_throw_errors
+    if (failRestore case final e?) throw e;
     return restored;
   }
 
@@ -41,9 +49,13 @@ class FakePodSessionService implements PodSessionService {
     return PodSession(webId: webId, provider: provider);
   }
 
+  /// When set, logout() throws it, as with no network.
+  PodException? failLogout;
+
   @override
   Future<void> logout() async {
     logouts++;
+    if (failLogout case final e?) throw e;
     restored = null;
   }
 }

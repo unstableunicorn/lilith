@@ -2,9 +2,11 @@
 
 import 'dart:convert';
 
+import 'package:lilith/data/pod/pod_session_service.dart';
 import 'package:lilith/domain/app_lock.dart';
 import 'package:lilith/domain/app_mode.dart';
 import 'package:lilith/domain/contraception_reminders.dart';
+import 'package:lilith/domain/data_protection.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/domain/pod_provider.dart';
@@ -58,6 +60,22 @@ abstract interface class SettingsStore {
   Future<void> writeMode(AppMode mode);
 
   Future<void> clearMode();
+
+  /// Who is signed in on this device, so the app opens when the provider
+  /// cannot be asked; nobody until someone signs in.
+  Future<PodSession?> readSession();
+
+  Future<void> writeSession(PodSession session);
+
+  Future<void> clearSession();
+
+  /// How that person's pod is protected, so the app opens when the pod
+  /// cannot be looked at; none until set-up is done.
+  Future<DataProtection?> readProtection();
+
+  Future<void> writeProtection(DataProtection protection);
+
+  Future<void> clearProtection();
 }
 
 class SharedPreferencesSettingsStore implements SettingsStore {
@@ -69,6 +87,54 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const String doseCacheKey = 'dose_cache';
   static const String appLockKey = 'app_lock';
   static const String modeKey = 'app_mode';
+  static const String sessionKey = 'signed_in';
+  static const String protectionKey = 'data_protection';
+
+  @override
+  Future<PodSession?> readSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(sessionKey);
+    if (raw == null) return null;
+    try {
+      return PodSession.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> writeSession(PodSession session) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(sessionKey, jsonEncode(session.toJson()));
+  }
+
+  @override
+  Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(sessionKey);
+  }
+
+  @override
+  Future<DataProtection?> readProtection() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(protectionKey);
+    for (final p in DataProtection.values) {
+      if (p.name == raw) return p;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> writeProtection(DataProtection protection) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(protectionKey, protection.name);
+  }
+
+  @override
+  Future<void> clearProtection() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(protectionKey);
+  }
 
   @override
   Future<AppMode?> readMode() async {

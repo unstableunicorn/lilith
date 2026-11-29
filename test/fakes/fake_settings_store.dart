@@ -1,7 +1,9 @@
+import 'package:lilith/data/pod/pod_session_service.dart';
 import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/domain/app_lock.dart';
 import 'package:lilith/domain/app_mode.dart';
 import 'package:lilith/domain/contraception_reminders.dart';
+import 'package:lilith/domain/data_protection.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/domain/pod_provider.dart';
 import 'package:lilith/domain/reminder_setting.dart';
@@ -17,6 +19,27 @@ class FakeSettingsStore implements SettingsStore {
   DoseCache doseCache = const DoseCache();
   AppLock appLock = const AppLock();
   AppMode? mode;
+  PodSession? session;
+  DataProtection? protection;
+
+  @override
+  Future<PodSession?> readSession() async => session;
+
+  @override
+  Future<void> writeSession(PodSession session) async => this.session = session;
+
+  @override
+  Future<void> clearSession() async => session = null;
+
+  @override
+  Future<DataProtection?> readProtection() async => protection;
+
+  @override
+  Future<void> writeProtection(DataProtection protection) async =>
+      this.protection = protection;
+
+  @override
+  Future<void> clearProtection() async => protection = null;
 
   @override
   Future<AppMode?> readMode() async => mode;

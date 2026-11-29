@@ -14,11 +14,15 @@ class SolidPodService implements PodService {
   @override
   final PodProvider provider;
 
+  // A network that is there but answers nothing must not hold the app: past
+  // this the pod counts as not reachable, and the request is tried later.
+  static const Duration _patience = Duration(seconds: 30);
+
   @override
   Future<String?> read(String path) async {
     await solidPodReady;
     try {
-      return await solid.readPod(path);
+      return await solid.readPod(path).timeout(_patience);
     } on solid.ResourceNotExistException {
       return null;
     } catch (e) {
@@ -34,12 +38,9 @@ class SolidPodService implements PodService {
   }) async {
     await solidPodReady;
     try {
-      await solid.writePod(
-        path,
-        content,
-        encrypted: encrypted,
-        overwrite: true,
-      );
+      await solid
+          .writePod(path, content, encrypted: encrypted, overwrite: true)
+          .timeout(_patience);
     } catch (e) {
       throw toPodException(e);
     }

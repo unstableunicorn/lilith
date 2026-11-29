@@ -14,6 +14,7 @@ export 'problem_text.dart';
 export 'qr_code.dart';
 export 'section_heading.dart';
 export 'stat_tile.dart';
+export 'status_strip.dart';
 export 'strikeable_text.dart';
 export 'temperature_chart.dart';
 export 'trend_chart.dart';
