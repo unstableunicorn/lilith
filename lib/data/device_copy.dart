@@ -7,7 +7,11 @@ import 'package:meta/meta.dart';
 /// has not been given yet.
 @immutable
 class DeviceDocument {
-  const DeviceDocument({required this.content, required this.unsent});
+  const DeviceDocument({
+    required this.content,
+    required this.unsent,
+    this.base,
+  });
 
   /// The document as the pod stores it, before any encryption.
   final String content;
@@ -15,14 +19,20 @@ class DeviceDocument {
   /// True when [content] is newer than the pod's.
   final bool unsent;
 
+  /// The document the pod was last known to hold, kept while changes are
+  /// owed so they can be merged with what another device did meanwhile.
+  /// Null when [content] is it, or when it was never recorded.
+  final String? base;
+
   @override
   bool operator ==(Object other) =>
       other is DeviceDocument &&
       other.content == content &&
-      other.unsent == unsent;
+      other.unsent == unsent &&
+      other.base == base;
 
   @override
-  int get hashCode => Object.hash(content, unsent);
+  int get hashCode => Object.hash(content, unsent, base);
 }
 
 /// The copy for one person's document. Implementations keep it encrypted.

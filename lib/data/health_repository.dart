@@ -41,8 +41,12 @@ class HealthRepository extends ChangeNotifier {
     required this.protection,
     this.deviceCopy,
     this.connect,
+    this.now = DateTime.now,
     HealthDocumentCodec? codec,
   }) : _codec = codec ?? const HealthDocumentCodec();
+
+  /// The clock a change is timed by, injected so tests pick the time.
+  final DateTime Function() now;
 
   /// Makes sure the provider has confirmed the session before the pod is
   /// tried; answers what stands in the way, or null when nothing does.
