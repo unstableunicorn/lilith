@@ -15,6 +15,14 @@ void main() {
     actions: actions,
   );
 
+  test('Android shows the white mark, not the launcher icon', () {
+    expect(LocalNotificationService.androidIcon, 'ic_notification');
+    expect(
+      LocalNotificationService.detailsFor(reminder(const [])).android?.icon,
+      'ic_notification',
+    );
+  });
+
   test('iOS registers a category for each set of buttons, with them', () {
     final categories = LocalNotificationService.darwinCategories;
     expect(categories, isNotEmpty);

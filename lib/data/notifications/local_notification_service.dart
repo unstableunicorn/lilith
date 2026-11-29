@@ -54,6 +54,9 @@ class LocalNotificationService implements NotificationService {
 
   static const String _channel = 'reminders';
 
+  /// The drawable the Android status bar shows.
+  static const String androidIcon = '@mipmap/ic_launcher';
+
   /// Prepares the plugin once; every call waits for it. A button that
   /// launched the app is passed on once listeners are there.
   Future<void> _init() => _ready ??= () async {
