@@ -91,22 +91,50 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const String protectionKey = 'data_protection';
 
   @override
-  Future<PodSession?> readSession() async => null;
+  Future<PodSession?> readSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(sessionKey);
+    if (raw == null) return null;
+    try {
+      return PodSession.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
 
   @override
-  Future<void> writeSession(PodSession session) async {}
+  Future<void> writeSession(PodSession session) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(sessionKey, jsonEncode(session.toJson()));
+  }
 
   @override
-  Future<void> clearSession() async {}
+  Future<void> clearSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(sessionKey);
+  }
 
   @override
-  Future<DataProtection?> readProtection() async => null;
+  Future<DataProtection?> readProtection() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(protectionKey);
+    for (final p in DataProtection.values) {
+      if (p.name == raw) return p;
+    }
+    return null;
+  }
 
   @override
-  Future<void> writeProtection(DataProtection protection) async {}
+  Future<void> writeProtection(DataProtection protection) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(protectionKey, protection.name);
+  }
 
   @override
-  Future<void> clearProtection() async {}
+  Future<void> clearProtection() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(protectionKey);
+  }
 
   @override
   Future<AppMode?> readMode() async {
