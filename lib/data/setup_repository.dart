@@ -15,7 +15,12 @@ enum SetupError { unreachable, wrongKey, failed }
 enum KeyChangeOutcome { changed, wrongKey, unchanged, broken }
 
 class SetupRepository extends ChangeNotifier {
-  SetupRepository(this._pod, {this.memory});
+  SetupRepository(this._pod, {this.memory, this.onSecurityKey});
+
+  /// Given the security key the moment the pod has accepted it, before the
+  /// app is let in, so the copy on the device can be locked with it. Its
+  /// failures are its own: set-up goes on.
+  final Future<void> Function(String securityKey)? onSecurityKey;
 
   /// Where the protection is remembered on the device, so the app opens
   /// when the pod cannot be looked at; null where it is not.
