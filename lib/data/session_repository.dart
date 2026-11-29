@@ -42,6 +42,10 @@ class SessionRepository extends ChangeNotifier {
   /// until it has, the pod cannot be read or written.
   bool get isConnected => _connected;
 
+  /// Whether the provider answered that the session is gone, so only a new
+  /// sign-in connects again. False while it simply cannot be reached.
+  bool get needsSignIn => false;
+
   /// Brings back a saved session, or at least the last chosen provider.
   /// A remembered login is the session at once; the provider is asked after.
   Future<void> restore() async {

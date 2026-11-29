@@ -40,8 +40,13 @@ class HealthRepository extends ChangeNotifier {
     this._pod, {
     required this.protection,
     this.deviceCopy,
+    this.connect,
     HealthDocumentCodec? codec,
   }) : _codec = codec ?? const HealthDocumentCodec();
+
+  /// Makes sure the provider has confirmed the session before the pod is
+  /// tried; answers what stands in the way, or null when nothing does.
+  final Future<SyncBlock?> Function()? connect;
 
   /// How the document is stored; it decides the document's path and whether
   /// writes are encrypted.

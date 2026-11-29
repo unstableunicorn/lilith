@@ -49,9 +49,13 @@ class FakePodSessionService implements PodSessionService {
     return PodSession(webId: webId, provider: provider);
   }
 
+  /// When set, logout() throws it, as with no network.
+  PodException? failLogout;
+
   @override
   Future<void> logout() async {
     logouts++;
+    if (failLogout case final e?) throw e;
     restored = null;
   }
 }

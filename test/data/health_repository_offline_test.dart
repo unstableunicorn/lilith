@@ -1,6 +1,8 @@
 // The repository with a copy of the data on the device: the app works from
 // the copy when the pod cannot be reached, and sends what it owes later.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/health_repository.dart';
@@ -293,6 +295,98 @@ void main() {
       await fresh.sync();
       expect(fresh.data, onPod);
       expect(fresh.blockedBy, isNull);
+    });
+  });
+
+  group('connecting to the provider first', () {
+    SyncBlock? answer;
+    late int asked;
+
+    setUp(() {
+      answer = null;
+      asked = 0;
+      repo = HealthRepository(
+        pod,
+        protection: DataProtection.encrypted,
+        deviceCopy: device,
+        connect: () async {
+          asked++;
+          return answer;
+        },
+      );
+      keep(onDevice);
+      pod.documents[repo.documentPath] = codec.encode(onPod);
+    });
+
+    test('connected: the pod is read', () async {
+      await repo.load();
+      expect(asked, 1);
+      expect(repo.data, onPod);
+    });
+
+    test('no network: the pod is not tried, the copy is the data', () async {
+      answer = SyncBlock.network;
+      await repo.load();
+      expect(pod.reads, 0);
+      expect(repo.data, onDevice);
+      expect(repo.blockedBy, SyncBlock.network);
+      expect(repo.error, isNull);
+    });
+
+    test('no session: the pod is not tried, a sign-in is asked for', () async {
+      answer = SyncBlock.signIn;
+      await repo.load();
+      expect(pod.reads, 0);
+      expect(repo.data, onDevice);
+      expect(repo.blockedBy, SyncBlock.signIn);
+    });
+
+    test('the copy shows before the provider has answered', () async {
+      final gate = Completer<void>();
+      repo = HealthRepository(
+        pod,
+        protection: DataProtection.encrypted,
+        deviceCopy: device,
+        connect: () async {
+          await gate.future;
+          return null;
+        },
+      );
+      final loading = repo.load();
+      await pumpEventQueue();
+      expect(repo.isLoaded, isTrue);
+      expect(repo.data, onDevice);
+      gate.complete();
+      await loading;
+      expect(repo.data, onPod);
+    });
+
+    test('a change with no network is kept and not sent', () async {
+      await repo.load();
+      answer = SyncBlock.network;
+      await repo.apply(change);
+      expect(pod.writes, 0);
+      expect(repo.hasUnsent, isTrue);
+      expect(repo.blockedBy, SyncBlock.network);
+      answer = null;
+      await repo.sync();
+      expect(podData(), change(onPod));
+      expect(repo.hasUnsent, isFalse);
+    });
+
+    test('with no copy, no network is the load failing', () async {
+      device.stored = null;
+      answer = SyncBlock.network;
+      await repo.load();
+      expect(repo.isLoaded, isFalse);
+      expect(repo.error, RepositoryError.loadFailed);
+    });
+
+    test('with no copy, no session is not being logged in', () async {
+      device.stored = null;
+      answer = SyncBlock.signIn;
+      await repo.load();
+      expect(repo.error, RepositoryError.notLoggedIn);
     });
   });
 

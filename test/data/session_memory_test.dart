@@ -133,6 +133,29 @@ void main() {
       expect(repo.session, saved);
     });
 
+    test('a provider that cannot be reached does not ask for a '
+        'sign-in', () async {
+      auth.failRestore = const PodUnavailableException('no network');
+      await repo.restore();
+      expect(repo.needsSignIn, isFalse);
+    });
+
+    test('a provider with no session left asks for a sign-in', () async {
+      await repo.restore();
+      expect(repo.needsSignIn, isTrue);
+      auth.restored = saved;
+      await repo.reconnect();
+      expect(repo.needsSignIn, isFalse);
+    });
+
+    test('signing out works with no network too', () async {
+      await repo.restore();
+      auth.failLogout = const PodUnavailableException('no network');
+      await repo.logout();
+      expect(repo.session, isNull);
+      expect(settings.session, isNull);
+    });
+
     test('signing out forgets the login', () async {
       await repo.restore();
       await repo.logout();
@@ -157,6 +180,15 @@ void main() {
       expect(repo.session, saved);
       expect(repo.isConnected, isTrue);
       expect(settings.session, isNull);
+    });
+
+    test('a provider that cannot be reached at start is nobody signed in, '
+        'not a crash', () async {
+      auth.failRestore = const PodUnavailableException('no network');
+      await repo.restore();
+      expect(repo.session, isNull);
+      expect(repo.isRestoring, isFalse);
+      expect(repo.needsSignIn, isFalse);
     });
 
     test('reconnecting with nobody signed in is false', () async {
