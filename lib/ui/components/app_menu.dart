@@ -30,6 +30,38 @@ class AppMenu extends StatelessWidget {
   /// Whether to offer the Android download: on the web, not in the app.
   final bool offerAndroidApp;
 
+  /// Logs out, asking first when the phone holds changes the pod has not
+  /// been given: logging out removes them.
+  Future<void> _logOut(BuildContext context) async {
+    final session = context.read<SessionRepository>();
+    if (context.read<HealthRepository?>()?.hasUnsent ?? false) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Log out and lose changes?'),
+          content: const Text(
+            'Some changes are saved on this phone and not on your pod yet. '
+            'Logging out now loses them.',
+          ),
+          actions: [
+            TextButton(
+              key: AppMenuKeys.discard,
+              onPressed: () => Navigator.of(dialog).pop(true),
+              child: const Text('Log out and lose them'),
+            ),
+            FilledButton(
+              key: AppMenuKeys.stay,
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: const Text('Stay logged in'),
+            ),
+          ],
+        ),
+      );
+      if (leave != true) return;
+    }
+    await session.logout();
+  }
+
   @override
   Widget build(BuildContext context) => PopupMenuButton<AppMenuAction>(
     key: AppMenuKeys.button,
@@ -44,7 +76,7 @@ class AppMenu extends StatelessWidget {
       AppMenuAction.about => Navigator.of(
         context,
       ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
-      AppMenuAction.logout => context.read<SessionRepository>().logout(),
+      AppMenuAction.logout => _logOut(context),
     },
     itemBuilder: (context) => [
       // Someone who only follows has no health profile to keep.

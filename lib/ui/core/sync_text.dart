@@ -26,4 +26,32 @@ SyncNoticeText? syncNoticeFor({
   required bool unsent,
   required SyncBlock? blockedBy,
   required bool sending,
-}) => null;
+}) {
+  if (sending) {
+    return const SyncNoticeText('Sending your changes to your pod…');
+  }
+  return switch ((blockedBy, unsent)) {
+    (SyncBlock.network, true) => const SyncNoticeText(
+      'Saved on this phone. Your changes go to your pod when there is a '
+      'network.',
+      SyncAction.tryNow,
+    ),
+    (SyncBlock.network, false) => const SyncNoticeText(
+      'No network. This is the copy on this phone.',
+      SyncAction.tryNow,
+    ),
+    (SyncBlock.signIn, true) => const SyncNoticeText(
+      'Saved on this phone. Sign in again to send your changes to your pod.',
+      SyncAction.signIn,
+    ),
+    (SyncBlock.signIn, false) => const SyncNoticeText(
+      'Sign in again to bring this phone up to date with your pod.',
+      SyncAction.signIn,
+    ),
+    (null, true) => const SyncNoticeText(
+      'Saved on this phone, not on your pod yet.',
+      SyncAction.tryNow,
+    ),
+    (null, false) => null,
+  };
+}
