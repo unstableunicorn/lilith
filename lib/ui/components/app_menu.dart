@@ -30,11 +30,14 @@ class AppMenu extends StatelessWidget {
   /// Whether to offer the Android download: on the web, not in the app.
   final bool offerAndroidApp;
 
-  /// Logs out, asking first when the phone holds changes the pod has not
-  /// been given: logging out removes them.
+  /// Logs out, asking first when that would lose changes: the phone holds
+  /// some the pod has not been given, and its copy does not outlast a
+  /// log-out. A copy under the security key does, changes and all.
   Future<void> _logOut(BuildContext context) async {
     final session = context.read<SessionRepository>();
-    if (context.read<HealthRepository?>()?.hasUnsent ?? false) {
+    final health = context.read<HealthRepository?>();
+    final kept = health?.deviceCopy?.survivesSignOut ?? false;
+    if ((health?.hasUnsent ?? false) && !kept) {
       final leave = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(

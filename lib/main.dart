@@ -77,20 +77,24 @@ void main() {
   );
   unawaited(session.restore());
   final files = AppFolderFiles();
+  final copyFor = oneCopyEach(
+    (who) => worksOffline
+        ? EncryptedDeviceCopy(
+            webId: who.webId,
+            files: files,
+            keys: const KeyStoreKeys(),
+          )
+        : null,
+  );
   runApp(
     LilithApp(
       session: session,
       setup: SetupRepository(
         const SolidPodSetupService(),
         memory: worksOffline ? settings : null,
+        onSecurityKey: securityKeyHandler(session, copyFor),
       ),
-      deviceCopyFor: (who) => worksOffline
-          ? EncryptedDeviceCopy(
-              webId: who.webId,
-              files: files,
-              keys: const KeyStoreKeys(),
-            )
-          : null,
+      deviceCopyFor: copyFor,
       podFor: (provider) => SolidPodService(provider: provider),
       shareService: const SolidShareService(),
       shareReader: const SolidShareReader(),
@@ -114,13 +118,20 @@ void main() {
 Future<void> Function(String securityKey) securityKeyHandler(
   SessionRepository session,
   DeviceCopy? Function(PodSession session) deviceCopyFor,
-) => (securityKey) async {};
+) => (securityKey) async {
+  final who = session.session;
+  if (who == null) return;
+  await deviceCopyFor(who)?.useSecurityKey(securityKey);
+};
 
 /// [make], but one copy object per person for as long as the app runs: the
 /// object knows whether its copy will outlast a sign-out.
 DeviceCopy? Function(PodSession session) oneCopyEach(
   DeviceCopy? Function(PodSession session) make,
-) => make;
+) {
+  final made = <String, DeviceCopy?>{};
+  return (who) => made.putIfAbsent(who.webId, () => make(who));
+}
 
 abstract final class AppKeys {
   static const Key restoring = Key('app.restoring');
@@ -409,10 +420,11 @@ class _RootState extends State<_Root> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (current == null) {
-        // Signing out leaves none of that person's data on the device.
+        // Signing out leaves nothing on the device that can be read: a copy
+        // under the security key stays, locked; any other is removed.
         if (before != null) {
           final copy = context.read<DeviceCopy? Function(PodSession)>()(before);
-          unawaited(copy?.clear());
+          unawaited(copy?.lock());
         }
         setup.reset();
         context.read<ShellTabs>().reset();
