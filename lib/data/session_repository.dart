@@ -7,7 +7,24 @@ import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/domain/pod_provider.dart';
 
 class SessionRepository extends ChangeNotifier {
-  SessionRepository(this._auth, this._settings, {this.onLogout});
+  SessionRepository(
+    this._auth,
+    this._settings, {
+    this.onLogout,
+    this.remembersLogin = false,
+  });
+
+  /// Whether who signed in is kept on the device, so the app opens when the
+  /// provider cannot be asked. Only where the data has a device copy too.
+  final bool remembersLogin;
+
+  /// Whether the provider has confirmed the session since the app started;
+  /// until it has, the pod cannot be read or written.
+  bool get isConnected => false;
+
+  /// Asks the provider again for a session it could not confirm. True when
+  /// connected afterwards.
+  Future<bool> reconnect() async => false;
 
   final PodSessionService _auth;
   final SettingsStore _settings;

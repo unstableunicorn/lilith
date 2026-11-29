@@ -3,6 +3,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/pod/pod_setup_service.dart';
+import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/domain/data_protection.dart';
 
 enum SetupError { unreachable, wrongKey, failed }
@@ -12,7 +13,11 @@ enum SetupError { unreachable, wrongKey, failed }
 enum KeyChangeOutcome { changed, wrongKey, unchanged, broken }
 
 class SetupRepository extends ChangeNotifier {
-  SetupRepository(this._pod);
+  SetupRepository(this._pod, {this.memory});
+
+  /// Where the protection is remembered on the device, so the app opens
+  /// when the pod cannot be looked at; null where it is not.
+  final SettingsStore? memory;
 
   final PodSetupService _pod;
 

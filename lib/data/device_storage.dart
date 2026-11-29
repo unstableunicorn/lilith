@@ -21,7 +21,7 @@ class AppFolderFiles implements DeviceFiles {
   Future<String?> read(String name) async {
     final file = await _file(name);
     if (!file.existsSync()) return null;
-    return file.readAsString();
+    return await file.readAsString();
   }
 
   /// Writes beside the file and renames over it, so a write cut short
