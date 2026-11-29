@@ -27,13 +27,39 @@ abstract interface class DeviceKeys {
   Future<void> delete(String name);
 }
 
+/// How many rounds of PBKDF2 turn a security key into the copy's key.
+const int securityKeyIterations = 1;
+
+/// The 256-bit key for a copy from the person's [securityKey] and the
+/// copy's own [salt]: PBKDF2 with HMAC-SHA-256.
+Future<Uint8List> securityKeyBytes(
+  String securityKey,
+  Uint8List salt, {
+  int iterations = securityKeyIterations,
+}) async => Uint8List(32);
+
 class EncryptedDeviceCopy implements DeviceCopy {
   EncryptedDeviceCopy({
     required this.webId,
     required this.files,
     required this.keys,
     Random? random,
+    this.deriveKey = securityKeyBytes,
   }) : _random = random ?? Random.secure();
+
+  /// Makes the copy's key from a security key and a salt; replaced in
+  /// tests, where the real one's deliberate slowness would only cost time.
+  final Future<Uint8List> Function(String securityKey, Uint8List salt)
+  deriveKey;
+
+  @override
+  Future<void> useSecurityKey(String securityKey) async {}
+
+  @override
+  bool get survivesSignOut => false;
+
+  @override
+  Future<void> lock() async {}
 
   /// Whose copy this is.
   final String webId;

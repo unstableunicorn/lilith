@@ -9,6 +9,13 @@ class FakeDeviceCopy implements DeviceCopy {
   bool failReads = false;
   int writes = 0;
   int clears = 0;
+  int locks = 0;
+
+  /// The security keys it was given, in order.
+  final List<String> securityKeys = [];
+
+  @override
+  bool survivesSignOut = false;
 
   @override
   Future<DeviceDocument?> read() async {
@@ -26,5 +33,18 @@ class FakeDeviceCopy implements DeviceCopy {
   Future<void> clear() async {
     clears++;
     stored = null;
+    survivesSignOut = false;
+  }
+
+  @override
+  Future<void> useSecurityKey(String securityKey) async {
+    securityKeys.add(securityKey);
+    survivesSignOut = true;
+  }
+
+  @override
+  Future<void> lock() async {
+    locks++;
+    if (!survivesSignOut) stored = null;
   }
 }
