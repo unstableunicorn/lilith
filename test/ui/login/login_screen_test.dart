@@ -165,6 +165,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // Below the picture and the providers, so a scroll away on a small page.
+    await tester.scrollUntilVisible(
+      find.byKey(LoginKeys.androidApp),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byKey(LoginKeys.androidApp));
     expect(downloads.opened, [AppLinks.androidApk]);
     expect(urls.opened, isEmpty);

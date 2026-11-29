@@ -42,6 +42,9 @@ class LoginScreen extends StatelessWidget {
   );
 }
 
+// The side of the picture; its file is three times this, for sharp screens.
+const double _pictureSize = 160;
+
 // The radio value standing for "another provider".
 const Object _other = 'other';
 
@@ -57,6 +60,19 @@ class _LoginView extends StatelessWidget {
     return PageScaffold(
       title: 'Lilith',
       children: [
+        Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Radii.card),
+            child: Image.asset(
+              key: LoginKeys.picture,
+              LoginScreen.pictureAsset,
+              width: _pictureSize,
+              height: _pictureSize,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.lg),
         const SectionHeading('Where is your pod?'),
         RadioGroup<Object>(
           groupValue: vm.isCustom ? _other : vm.selected,
