@@ -1,7 +1,6 @@
 // The whole app on a phone with no network: it opens on the copy of the
 // data kept on the device, and catches the pod up when it can.
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/export/pdf_report.dart';
@@ -204,8 +203,15 @@ void main() {
     );
     await start(tester);
     comeOnline();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // To the background and back, through every state on the way.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
     await tester.pumpAndSettle();
     expect(onPod().periods, hasLength(2));
   });

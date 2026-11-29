@@ -16,6 +16,7 @@ import 'package:lilith/ui/log/log_screen.dart';
 import 'package:lilith/ui/pod/pod_screen.dart';
 import 'package:lilith/ui/relief/relief_screen.dart';
 import 'package:lilith/ui/shell/shell_tabs.dart';
+import 'package:lilith/ui/shell/sync_notice.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -101,16 +102,23 @@ class _Tabs extends StatelessWidget {
             KeyedSubtree(key: ValueKey(t), child: _screen(t)),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => tabs.show(shown[i]),
-        destinations: [
-          for (final t in shown)
-            NavigationDestination(
-              key: ShellKeys.tab(t),
-              icon: Icon(t.icon),
-              label: t.label,
-            ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // On every tab: what the pod is owed, while it is owed anything.
+          const SyncNotice(),
+          NavigationBar(
+            selectedIndex: index,
+            onDestinationSelected: (i) => tabs.show(shown[i]),
+            destinations: [
+              for (final t in shown)
+                NavigationDestination(
+                  key: ShellKeys.tab(t),
+                  icon: Icon(t.icon),
+                  label: t.label,
+                ),
+            ],
+          ),
         ],
       ),
     );
