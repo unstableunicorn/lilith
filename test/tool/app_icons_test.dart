@@ -207,8 +207,18 @@ void main() {
   });
 
   group('web icons', () {
+    test('the tab icon has a name no browser holds an old copy of', () {
+      // Browsers keep a tab icon by its address, whatever the server says:
+      // under the old name they went on showing the Flutter logo.
+      expect(File('web/favicon.png').existsSync(), isFalse);
+      expect(
+        File('web/index.html').readAsStringSync(),
+        contains('<link rel="icon" type="image/png" href="lilith-mark.png"/>'),
+      );
+    });
+
     for (final (name, size) in [
-      ('web/favicon.png', 48),
+      ('web/lilith-mark.png', 48),
       ('web/icons/Icon-192.png', 192),
       ('web/icons/Icon-512.png', 512),
     ]) {
