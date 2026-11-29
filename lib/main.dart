@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:lilith/data/app_lock_repository.dart';
 import 'package:lilith/data/biometrics.dart';
 import 'package:lilith/data/contraception_reminder_repository.dart';
+import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/export/pdf_report.dart';
 import 'package:lilith/data/export/share_file.dart';
 import 'package:lilith/data/health_repository.dart';
@@ -111,8 +112,15 @@ class LilithApp extends StatelessWidget {
     required this.browserHistory,
     this.biometrics = const NoBiometrics(),
     this.now = DateTime.now,
+    this.deviceCopyFor = _noDeviceCopy,
     super.key,
   });
+
+  static DeviceCopy? _noDeviceCopy(PodSession _) => null;
+
+  /// The copy of a person's data kept on this device, so the app works with
+  /// no network; null where there is none, as on the web.
+  final DeviceCopy? Function(PodSession session) deviceCopyFor;
 
   /// The fingerprint or face check for the app lock; none on the web.
   final Biometrics biometrics;

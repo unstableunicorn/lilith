@@ -1,0 +1,239 @@
+// The whole app on a phone with no network: it opens on the copy of the
+// data kept on the device, and catches the pod up when it can.
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lilith/data/device_copy.dart';
+import 'package:lilith/data/export/pdf_report.dart';
+import 'package:lilith/data/pod/health_document_codec.dart';
+import 'package:lilith/data/pod/pod_service.dart';
+import 'package:lilith/data/pod/pod_session_service.dart';
+import 'package:lilith/data/session_repository.dart';
+import 'package:lilith/data/setup_repository.dart';
+import 'package:lilith/data/wearable/wearable_source.dart';
+import 'package:lilith/domain/app_mode.dart';
+import 'package:lilith/domain/data_protection.dart';
+import 'package:lilith/domain/health_data.dart';
+import 'package:lilith/domain/period_event.dart';
+import 'package:lilith/domain/pod_provider.dart';
+import 'package:lilith/main.dart';
+import 'package:lilith/ui/components/app_menu.dart';
+import 'package:lilith/ui/core/url_opener.dart';
+import 'package:lilith/ui/login/login_screen.dart';
+import 'package:lilith/ui/setup/setup_screen.dart';
+import 'package:lilith/ui/shell/app_shell.dart';
+import 'package:lilith/ui/shell/sync_notice.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'fakes/fake_biometrics.dart';
+import 'fakes/fake_browser_history.dart';
+import 'fakes/fake_device_copy.dart';
+import 'fakes/fake_notification_service.dart';
+import 'fakes/fake_pod_service.dart';
+import 'fakes/fake_pod_session_service.dart';
+import 'fakes/fake_pod_setup_service.dart';
+import 'fakes/fake_settings_store.dart';
+import 'fakes/fake_share_reader.dart';
+import 'fakes/fake_share_service.dart';
+
+void main() {
+  const codec = HealthDocumentCodec();
+  const offline = PodUnavailableException('no network');
+  final clock = DateTime(2026, 11, 26, 9);
+  final data = HealthData.empty
+      .withMode(AppMode.tracker)
+      .withPeriod(PeriodEvent(startDate: DateTime(2026, 11, 20)));
+
+  late FakePodSessionService auth;
+  late FakePodSetupService podSetup;
+  late FakePodService pod;
+  late FakeSettingsStore store;
+  late FakeDeviceCopy device;
+  late SessionRepository session;
+  late PodSession me;
+  final asked = <PodSession>[];
+
+  setUp(() {
+    asked.clear();
+    auth = FakePodSessionService();
+    me = PodSession(webId: auth.webId, provider: PodProvider.unstableUnicorn);
+    podSetup = FakePodSetupService();
+    pod = FakePodService(
+      documents: {DataProtection.plain.documentPath: codec.encode(data)},
+    );
+    device = FakeDeviceCopy(
+      DeviceDocument(content: codec.encode(data), unsent: false),
+    );
+    // What an earlier, connected run left on the phone.
+    store = FakeSettingsStore()
+      ..session = me
+      ..protection = DataProtection.plain;
+    session = SessionRepository(auth, store, remembersLogin: true);
+  });
+
+  void goOffline() {
+    auth.failRestore = offline;
+    podSetup.failInspect = offline;
+    pod
+      ..failReads = offline
+      ..failWrites = offline;
+  }
+
+  void comeOnline() {
+    auth
+      ..failRestore = null
+      ..restored = me;
+    podSetup
+      ..failInspect = null
+      ..inspection = const PodInspection(
+        plainDocumentExists: true,
+        keysOnPod: false,
+        keyOnDevice: false,
+      );
+    pod
+      ..failReads = null
+      ..failWrites = null;
+  }
+
+  LilithApp app() => LilithApp(
+    session: session,
+    setup: SetupRepository(podSetup, memory: store),
+    podFor: (_) => pod,
+    deviceCopyFor: (who) {
+      asked.add(who);
+      return device;
+    },
+    shareService: FakeShareService(),
+    shareReader: FakeShareReader(),
+    settings: store,
+    biometrics: FakeBiometrics(),
+    now: () => clock,
+    notifications: FakeNotificationService(),
+    wearable: const NoWearableSource(),
+    openUrl: (_) async {},
+    download: Downloader((_) async {}),
+    shareFile: (_) async {},
+    pdfReport: const PdfReport(),
+    browserHistory: FakeBrowserHistory(),
+  );
+
+  Future<void> start(WidgetTester tester) async {
+    await tester.pumpWidget(app());
+    await session.restore();
+    await tester.pumpAndSettle();
+    // The retry timer must not outlive the test.
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+  }
+
+  HealthData onPod() =>
+      codec.decode(pod.documents[DataProtection.plain.documentPath]!);
+
+  testWidgets('with no network the app opens on the data kept on the phone', (
+    tester,
+  ) async {
+    goOffline();
+    await start(tester);
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(find.byType(SetupScreen), findsNothing);
+    expect(find.byType(AppShell), findsOneWidget);
+    expect(find.textContaining('No network'), findsOneWidget);
+    expect(asked, contains(me));
+  });
+
+  testWidgets('with a network nothing is said about syncing', (tester) async {
+    comeOnline();
+    await start(tester);
+    expect(find.byType(AppShell), findsOneWidget);
+    expect(find.byKey(SyncNoticeKeys.message), findsNothing);
+  });
+
+  testWidgets('the provider is asked for the session before the pod is '
+      'read', (tester) async {
+    comeOnline();
+    final order = <String>[];
+    session.addListener(() {
+      if (session.isConnected && !order.contains('connected')) {
+        order.add('connected');
+      }
+    });
+    pod.onRead = () => order.add('read');
+    await start(tester);
+    expect(order.first, 'connected');
+    expect(order, contains('read'));
+  });
+
+  testWidgets('a session the provider no longer has asks for a sign-in, and '
+      'the data still shows', (tester) async {
+    comeOnline();
+    auth.restored = null;
+    pod.failReads = const PodNotLoggedInException();
+    await start(tester);
+    expect(find.byType(AppShell), findsOneWidget);
+    expect(find.textContaining('Sign in again'), findsOneWidget);
+  });
+
+  testWidgets('when the network comes back, waiting a little catches the pod '
+      'up', (tester) async {
+    goOffline();
+    device.stored = DeviceDocument(
+      content: codec.encode(
+        data.withPeriod(PeriodEvent(startDate: DateTime(2026, 10, 23))),
+      ),
+      unsent: true,
+    );
+    await start(tester);
+    expect(find.textContaining('Saved on this phone'), findsOneWidget);
+    expect(onPod().periods, hasLength(1));
+
+    comeOnline();
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(onPod().periods, hasLength(2));
+    expect(find.byKey(SyncNoticeKeys.message), findsNothing);
+  });
+
+  testWidgets('coming back to the app catches the pod up at once', (
+    tester,
+  ) async {
+    goOffline();
+    device.stored = DeviceDocument(
+      content: codec.encode(
+        data.withPeriod(PeriodEvent(startDate: DateTime(2026, 10, 23))),
+      ),
+      unsent: true,
+    );
+    await start(tester);
+    comeOnline();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(onPod().periods, hasLength(2));
+  });
+
+  testWidgets('logging out removes the copy from the phone', (tester) async {
+    comeOnline();
+    await start(tester);
+    expect(device.clears, 0);
+    await tester.tap(find.byKey(AppMenuKeys.button).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(device.clears, 1);
+    expect(store.session, isNull);
+    expect(store.protection, isNull);
+  });
+
+  testWidgets('logging out works with no network, and removes the copy '
+      'too', (tester) async {
+    goOffline();
+    auth.failLogout = offline;
+    await start(tester);
+    await tester.tap(find.byKey(AppMenuKeys.button).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(device.clears, 1);
+  });
+}
