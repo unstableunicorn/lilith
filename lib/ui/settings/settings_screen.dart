@@ -4,6 +4,7 @@
 import 'package:lilith/data/app_lock_repository.dart';
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/data/page_settings_repository.dart';
+import 'package:lilith/data/session_repository.dart';
 import 'package:lilith/data/setup_repository.dart';
 import 'package:lilith/domain/app_mode.dart';
 import 'package:lilith/domain/body_signs.dart';
@@ -28,6 +29,9 @@ abstract final class SettingsKeys {
   static const Key securityKey = Key('settings.securityKey');
   static const Key appLock = Key('settings.appLock');
   static const Key appLockBiometrics = Key('settings.appLockBiometrics');
+  static const Key removeFromDevice = Key('settings.removeFromDevice');
+  static const Key removeConfirm = Key('settings.removeFromDevice.yes');
+  static const Key removeCancel = Key('settings.removeFromDevice.no');
   static Key mode(AppMode m) => Key('settings.mode.${m.name}');
   static Key logGroup(LogGroup g) => Key('settings.logGroup.${g.name}');
 }
@@ -214,7 +218,74 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+        // Only where a copy of the data is kept on the device.
+        if (health?.deviceCopy case final copy?)
+          AppCard(
+            icon: Icons.phonelink_erase_rounded,
+            title: 'This phone',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  copy.survivesSignOut
+                      ? 'A copy of your data is kept on this phone, so the '
+                            'app works with no network. Logging out leaves '
+                            'it here, locked with your security key.'
+                      : 'A copy of your data is kept on this phone, so the '
+                            'app works with no network. Logging out '
+                            'removes it.',
+                ),
+                TextButton(
+                  key: SettingsKeys.removeFromDevice,
+                  onPressed: () => _removeFromDevice(context, health!),
+                  child: const Text(
+                    'Log out and remove my data from this phone',
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
+  }
+
+  /// Asks, then takes the copy off the phone for good and logs out. The
+  /// pod keeps everything it has been given.
+  Future<void> _removeFromDevice(
+    BuildContext context,
+    HealthRepository health,
+  ) async {
+    final session = context.read<SessionRepository>();
+    final navigator = Navigator.of(context);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Remove your data from this phone?'),
+        content: Text(
+          health.hasUnsent
+              ? 'What is on your pod stays there. Some changes are not on '
+                    'your pod yet, and will be lost.'
+              : 'What is on your pod stays there.',
+        ),
+        actions: [
+          TextButton(
+            key: SettingsKeys.removeConfirm,
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Log out and remove'),
+          ),
+          FilledButton(
+            key: SettingsKeys.removeCancel,
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Keep it'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await health.deviceCopy?.clear();
+    // Settings sits over the tabs: gone before the login screen replaces
+    // them.
+    navigator.popUntil((route) => route.isFirst);
+    await session.logout();
   }
 }

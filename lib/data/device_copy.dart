@@ -45,6 +45,20 @@ abstract interface class DeviceCopy {
 
   /// Removes the copy and whatever protects it.
   Future<void> clear();
+
+  /// From now on the copy is locked with a key made from [securityKey], so
+  /// it can stay on the device through a sign-out. A copy already there is
+  /// moved under that key when it can be opened, and removed when not.
+  Future<void> useSecurityKey(String securityKey);
+
+  /// Whether the copy will still be there, unreadable, after [lock]: true
+  /// once it is under a security key.
+  bool get survivesSignOut;
+
+  /// Signing out: nothing on the device can open the copy afterwards. A
+  /// copy under a security key stays, to be opened by [useSecurityKey];
+  /// any other is removed.
+  Future<void> lock();
 }
 
 /// The copy on the device could not be opened or kept.

@@ -192,6 +192,26 @@ void main() {
     });
   });
 
+  testWidgets('logging out with changes owed asks nothing when the copy is '
+      'kept on the phone for the next sign-in', (tester) async {
+    device.survivesSignOut = true;
+    await health.load();
+    pod.failWrites = offline;
+    await health.apply(change);
+    await pump(
+      tester,
+      child: Scaffold(
+        appBar: AppBar(actions: const [AppMenu(offerAndroidApp: false)]),
+      ),
+    );
+    await tester.tap(find.byKey(AppMenuKeys.button));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(AppMenuKeys.stay), findsNothing);
+    expect(auth.logouts, 1);
+  });
+
   testWidgets('logging out with nothing owed asks nothing', (tester) async {
     await health.load();
     await pump(

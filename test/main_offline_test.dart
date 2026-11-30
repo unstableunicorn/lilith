@@ -216,21 +216,38 @@ void main() {
     expect(onPod().periods, hasLength(2));
   });
 
-  testWidgets('logging out removes the copy from the phone', (tester) async {
+  testWidgets('logging out locks the copy: a plain pod’s is gone, and '
+      'the phone forgets who it was', (tester) async {
     comeOnline();
     await start(tester);
-    expect(device.clears, 0);
+    expect(device.locks, 0);
     await tester.tap(find.byKey(AppMenuKeys.button).first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(device.clears, 1);
+    expect(device.locks, 1);
+    expect(device.clears, 0);
+    expect(device.stored, isNull);
     expect(store.session, isNull);
     expect(store.protection, isNull);
   });
 
-  testWidgets('logging out works with no network, and removes the copy '
+  testWidgets('logging out leaves a copy under the security key on the '
+      'phone', (tester) async {
+    comeOnline();
+    device.survivesSignOut = true;
+    await start(tester);
+    await tester.tap(find.byKey(AppMenuKeys.button).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(device.locks, 1);
+    expect(device.stored, isNotNull);
+  });
+
+  testWidgets('logging out works with no network, and locks the copy '
       'too', (tester) async {
     goOffline();
     auth.failLogout = offline;
@@ -240,6 +257,51 @@ void main() {
     await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
-    expect(device.clears, 1);
+    expect(device.locks, 1);
+  });
+
+  group('the security key reaches the copy of whoever is signed in', () {
+    test('signed in: their copy is given it', () async {
+      auth.restored = me;
+      await session.restore();
+      final handOn = securityKeyHandler(session, (_) => device);
+      await handOn('the key');
+      expect(device.securityKeys, ['the key']);
+    });
+
+    test('nobody signed in: nothing happens', () async {
+      final handOn = securityKeyHandler(session, (_) => device);
+      await handOn('the key');
+      expect(device.securityKeys, isEmpty);
+    });
+
+    test('where no copy is kept: nothing happens', () async {
+      auth.restored = me;
+      await session.restore();
+      await securityKeyHandler(session, (_) => null)('the key');
+    });
+  });
+
+  group('one copy object per person', () {
+    test('the same person gets the same one each time', () {
+      var made = 0;
+      final copyFor = oneCopyEach((who) {
+        made++;
+        return FakeDeviceCopy();
+      });
+      final first = copyFor(me);
+      expect(copyFor(me), same(first));
+      expect(made, 1);
+      final someoneElse = PodSession(
+        webId: 'https://other.example/#me',
+        provider: PodProvider.unstableUnicorn,
+      );
+      expect(copyFor(someoneElse), isNot(same(first)));
+      expect(made, 2);
+    });
+
+    test('where none is kept, none is made up', () {
+      expect(oneCopyEach((_) => null)(me), isNull);
+    });
   });
 }

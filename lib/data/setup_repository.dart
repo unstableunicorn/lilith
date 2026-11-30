@@ -15,7 +15,12 @@ enum SetupError { unreachable, wrongKey, failed }
 enum KeyChangeOutcome { changed, wrongKey, unchanged, broken }
 
 class SetupRepository extends ChangeNotifier {
-  SetupRepository(this._pod, {this.memory});
+  SetupRepository(this._pod, {this.memory, this.onSecurityKey});
+
+  /// Given the security key the moment the pod has accepted it, before the
+  /// app is let in, so the copy on the device can be locked with it. Its
+  /// failures are its own: set-up goes on.
+  final Future<void> Function(String securityKey)? onSecurityKey;
 
   /// Where the protection is remembered on the device, so the app opens
   /// when the pod cannot be looked at; null where it is not.
@@ -57,8 +62,19 @@ class SetupRepository extends ChangeNotifier {
 
   Future<void> chooseEncrypted(String securityKey) => _run(() async {
     await _pod.setUpEncryption(securityKey);
+    await _handOn(securityKey);
     await _settle(const SetupState.ready(DataProtection.encrypted));
   });
+
+  // The pod has accepted [securityKey]: whoever keeps the device copy
+  // learns it now. What goes wrong there is not set-up's failure.
+  Future<void> _handOn(String securityKey) async {
+    try {
+      await onSecurityKey?.call(securityKey);
+    } on Object {
+      // The copy is then simply not kept under this key.
+    }
+  }
 
   Future<void> choosePlain() => _run(() async {
     await _pod.setUpPlain();
@@ -67,6 +83,7 @@ class SetupRepository extends ChangeNotifier {
 
   Future<void> unlock(String securityKey) => _run(() async {
     await _pod.unlock(securityKey);
+    await _handOn(securityKey);
     await _settle(const SetupState.ready(DataProtection.encrypted));
   });
 
@@ -89,6 +106,7 @@ class SetupRepository extends ChangeNotifier {
   Future<KeyChangeOutcome> changeKey(String currentKey, String newKey) async {
     try {
       await _pod.changeKey(currentKey, newKey);
+      await _handOn(newKey);
       return KeyChangeOutcome.changed;
     } on PodWrongKeyException {
       return KeyChangeOutcome.wrongKey;
