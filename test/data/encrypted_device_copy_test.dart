@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/encrypted_device_copy.dart';
@@ -138,6 +140,35 @@ void main() {
     expect(files.held, hasLength(2));
     expect(keys.held, hasLength(2));
     expect((await copyFor(me).read())!.content, document.content);
+  });
+
+  test(
+    'a second copy for the same person keeps its own file and key',
+    () async {
+      final views = EncryptedDeviceCopy(
+        webId: me,
+        files: files,
+        keys: keys,
+        name: 'views',
+        random: Random(7),
+      );
+      await copyFor(me).write(document);
+      await views.write(const DeviceDocument(content: 'kept', unsent: false));
+      expect(files.held, hasLength(2));
+      expect(keys.held, hasLength(2));
+      expect(await copyFor(me).read(), document);
+      expect((await views.read())!.content, 'kept');
+      await views.clear();
+      expect(await copyFor(me).read(), document);
+    },
+  );
+
+  test('the first copy keeps the names it had, so one already on the '
+      'phone still opens', () async {
+    await copyFor(me).write(document);
+    final id = sha256.convert(utf8.encode(me)).toString().substring(0, 32);
+    expect(files.held.keys, ['copy-$id']);
+    expect(keys.held.keys, ['device_copy_key_$id']);
   });
 
   test("one person's file under another's name does not open", () async {
