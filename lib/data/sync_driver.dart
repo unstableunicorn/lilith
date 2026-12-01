@@ -1,10 +1,18 @@
-// Keeps trying to bring the pod up to date while the app is open: at an
-// interval while something is owed, and at once when the app comes back to
-// the front. Nothing runs while the app is closed.
+// Keeps trying to bring the app up to date with a pod while the app is
+// open: at an interval while something is owed, and at once when the app
+// comes back to the front. Nothing runs while the app is closed.
 
 import 'dart:async';
 
-import 'package:lilith/data/health_repository.dart';
+import 'package:flutter/foundation.dart';
+
+/// Something [SyncDriver] keeps trying while the app is open.
+abstract interface class Retryable implements Listenable {
+  /// True while trying again could help.
+  bool get owesRetry;
+
+  Future<void> retry();
+}
 
 class SyncDriver {
   SyncDriver(this._repo, {this.every = const Duration(seconds: 30)}) {
@@ -12,7 +20,7 @@ class SyncDriver {
     _schedule();
   }
 
-  final HealthRepository _repo;
+  final Retryable _repo;
 
   /// How long between tries while something is owed.
   final Duration every;
@@ -20,11 +28,7 @@ class SyncDriver {
   Timer? _timer;
   bool _disposed = false;
 
-  // Trying again helps with a pod that could not be reached; a session
-  // that is gone needs the person to sign in.
-  bool get _owed =>
-      _repo.blockedBy != SyncBlock.signIn &&
-      (_repo.hasUnsent || _repo.blockedBy == SyncBlock.network);
+  bool get _owed => _repo.owesRetry;
 
   void _schedule() {
     if (_disposed) return;
@@ -40,7 +44,7 @@ class SyncDriver {
     _timer?.cancel();
     _timer = null;
     if (_disposed || !_owed) return;
-    await _repo.sync();
+    await _repo.retry();
     _schedule();
   }
 
