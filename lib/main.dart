@@ -12,6 +12,7 @@ import 'package:lilith/data/encrypted_device_copy.dart';
 import 'package:lilith/data/export/pdf_report.dart';
 import 'package:lilith/data/export/share_file.dart';
 import 'package:lilith/data/health_repository.dart';
+import 'package:lilith/data/kept_views.dart';
 import 'package:lilith/data/local_biometrics.dart';
 import 'package:lilith/data/mode_memory.dart';
 import 'package:lilith/data/notifications/local_notification_service.dart';
@@ -86,15 +87,26 @@ void main() {
           )
         : null,
   );
+  final sharesFor = oneCopyEach(
+    (who) => worksOffline
+        ? EncryptedDeviceCopy(
+            webId: who.webId,
+            files: files,
+            keys: const KeyStoreKeys(),
+            name: 'shares',
+          )
+        : null,
+  );
   runApp(
     LilithApp(
       session: session,
       setup: SetupRepository(
         const SolidPodSetupService(),
         memory: worksOffline ? settings : null,
-        onSecurityKey: securityKeyHandler(session, copyFor),
+        onSecurityKey: securityKeyHandler(session, [copyFor, sharesFor]),
       ),
       deviceCopyFor: copyFor,
+      sharesCopyFor: sharesFor,
       podFor: (provider) => SolidPodService(provider: provider),
       shareService: const SolidShareService(),
       shareReader: const SolidShareReader(),
@@ -113,15 +125,17 @@ void main() {
   );
 }
 
-/// What set-up calls with the security key: it goes to the device copy of
-/// whoever is signed in, when one is kept.
+/// What set-up calls with the security key: it goes to each device copy of
+/// whoever is signed in, where copies are kept.
 Future<void> Function(String securityKey) securityKeyHandler(
   SessionRepository session,
-  DeviceCopy? Function(PodSession session) deviceCopyFor,
+  List<DeviceCopy? Function(PodSession session)> copiesFor,
 ) => (securityKey) async {
   final who = session.session;
   if (who == null) return;
-  await deviceCopyFor(who)?.useSecurityKey(securityKey);
+  for (final copyFor in copiesFor) {
+    await copyFor(who)?.useSecurityKey(securityKey);
+  }
 };
 
 /// [make], but one copy object per person for as long as the app runs: the
@@ -155,6 +169,7 @@ class LilithApp extends StatelessWidget {
     this.biometrics = const NoBiometrics(),
     this.now = DateTime.now,
     this.deviceCopyFor = _noDeviceCopy,
+    this.sharesCopyFor = _noDeviceCopy,
     super.key,
   });
 
@@ -163,6 +178,10 @@ class LilithApp extends StatelessWidget {
   /// The copy of a person's data kept on this device, so the app works with
   /// no network; null where there is none, as on the web.
   final DeviceCopy? Function(PodSession session) deviceCopyFor;
+
+  /// The copy kept on this device of the shares a person was given, so
+  /// they show with no network; null where there is none.
+  final DeviceCopy? Function(PodSession session) sharesCopyFor;
 
   /// The fingerprint or face check for the app lock; none on the web.
   final Biometrics biometrics;
@@ -197,6 +216,7 @@ class LilithApp extends StatelessWidget {
       Provider<PdfReport>.value(value: pdfReport),
       Provider<PodService Function(PodProvider)>.value(value: podFor),
       Provider<DeviceCopy? Function(PodSession)>.value(value: deviceCopyFor),
+      Provider.value(value: SharesCopyFor(sharesCopyFor)),
       Provider<ShareService>.value(value: shareService),
       Provider<ShareReader>.value(value: shareReader),
       Provider<SettingsStore>.value(value: settings),
@@ -343,8 +363,9 @@ class _RoutedAppState extends State<_RoutedApp> {
 }
 
 /// While home shows, keeps trying to bring the pod up to date with the
-/// device: at an interval while something is owed, and when the app comes
-/// back to the front. Does nothing where there is no device copy.
+/// device, and shares up to date with their pods: at an interval while
+/// something is owed, and when the app comes back to the front. Does
+/// nothing where there is no device copy.
 class _KeepInStep extends StatefulWidget {
   const _KeepInStep({required this.child});
 
@@ -355,7 +376,7 @@ class _KeepInStep extends StatefulWidget {
 }
 
 class _KeepInStepState extends State<_KeepInStep> {
-  SyncDriver? _driver;
+  List<SyncDriver> _drivers = const [];
   AppLifecycleListener? _lifecycle;
 
   @override
@@ -363,14 +384,25 @@ class _KeepInStepState extends State<_KeepInStep> {
     super.initState();
     final health = context.read<HealthRepository>();
     if (health.deviceCopy == null) return;
-    final driver = _driver = SyncDriver(health);
-    _lifecycle = AppLifecycleListener(onResume: driver.resumed);
+    final drivers = _drivers = [
+      SyncDriver(health),
+      SyncDriver(context.read<ReceivedShareRepository>()),
+    ];
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        for (final driver in drivers) {
+          driver.resumed();
+        }
+      },
+    );
   }
 
   @override
   void dispose() {
     _lifecycle?.dispose();
-    _driver?.dispose();
+    for (final driver in _drivers) {
+      driver.dispose();
+    }
     super.dispose();
   }
 
@@ -425,6 +457,7 @@ class _RootState extends State<_Root> {
         if (before != null) {
           final copy = context.read<DeviceCopy? Function(PodSession)>()(before);
           unawaited(copy?.lock());
+          unawaited(context.read<SharesCopyFor>().of(before)?.lock());
         }
         setup.reset();
         context.read<ShellTabs>().reset();
@@ -478,12 +511,18 @@ class _RootState extends State<_Root> {
       child: ChangeNotifierProvider(
         // Not lazy: an invite the app was opened with shows on Today at once.
         lazy: false,
-        create: (context) => ReceivedShareRepository(
-          context.read<HealthRepository>(),
-          context.read<ShareReader>(),
-          ownWebId: current.webId,
-          settings: context.read<SettingsStore>(),
-        )..loadInviteLater(),
+        create: (context) {
+          final health = context.read<HealthRepository>();
+          final copy = context.read<SharesCopyFor>().of(current);
+          return ReceivedShareRepository(
+            health,
+            context.read<ShareReader>(),
+            ownWebId: current.webId,
+            settings: context.read<SettingsStore>(),
+            kept: copy == null ? null : DeviceKeptViews(copy),
+            connect: health.connect,
+          )..loadInviteLater();
+        },
         child: ChangeNotifierProvider(
           create: (context) => WearableRepository(
             context.read<HealthRepository>(),

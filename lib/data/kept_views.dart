@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:lilith/data/device_copy.dart';
+import 'package:lilith/data/pod/pod_session_service.dart';
 import 'package:meta/meta.dart';
 
 /// One share's copy as it was fetched: the opened document, and when.
@@ -24,6 +25,15 @@ class KeptView {
 
   @override
   int get hashCode => Object.hash(content, fetchedAt.microsecondsSinceEpoch);
+}
+
+/// The copy a person keeps on this device of the shares they were given;
+/// null where none is kept. A type of its own, so a provider can tell it
+/// from the person's own copy.
+@immutable
+class SharesCopyFor {
+  const SharesCopyFor(this.of);
+  final DeviceCopy? Function(PodSession session) of;
 }
 
 /// The kept copies, one per sharer's WebID.
