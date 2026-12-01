@@ -1,6 +1,8 @@
 // The whole app on a phone with no network: it opens on the copy of the
 // data kept on the device, and catches the pod up when it can.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/export/pdf_report.dart';
@@ -343,6 +345,20 @@ void main() {
       await handOn('the key');
       expect(device.securityKeys, ['the key']);
       expect(shares.securityKeys, ['the key']);
+    });
+
+    test('the copies take it together, not one waiting for the '
+        'other', () async {
+      auth.restored = me;
+      await session.restore();
+      device.keyGate = Completer<void>();
+      final done = securityKeyHandler(session, [(_) => device, (_) => shares])(
+        'the key',
+      );
+      await pumpEventQueue();
+      expect(shares.securityKeys, ['the key']);
+      device.keyGate!.complete();
+      await done;
     });
 
     test('nobody signed in: nothing happens', () async {

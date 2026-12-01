@@ -133,9 +133,11 @@ Future<void> Function(String securityKey) securityKeyHandler(
 ) => (securityKey) async {
   final who = session.session;
   if (who == null) return;
-  for (final copyFor in copiesFor) {
-    await copyFor(who)?.useSecurityKey(securityKey);
-  }
+  // Together: each makes its key from the security key, which takes a
+  // moment, and set-up waits for them.
+  await Future.wait([
+    for (final copyFor in copiesFor) ?copyFor(who)?.useSecurityKey(securityKey),
+  ]);
 };
 
 /// [make], but one copy object per person for as long as the app runs: the

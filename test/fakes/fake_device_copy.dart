@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:lilith/data/device_copy.dart';
 
 /// A device copy kept in memory. Set [failReads] to act like a copy that
@@ -38,9 +40,14 @@ class FakeDeviceCopy implements DeviceCopy {
     survivesSignOut = false;
   }
 
+  /// When set, taking a security key waits for it, as the real key work
+  /// takes a moment.
+  Completer<void>? keyGate;
+
   @override
   Future<void> useSecurityKey(String securityKey) async {
     securityKeys.add(securityKey);
+    if (keyGate case final gate?) await gate.future;
     survivesSignOut = true;
   }
 
