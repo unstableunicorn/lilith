@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:lilith/data/health_repository.dart';
+import 'package:lilith/data/kept_views.dart';
 import 'package:lilith/data/pod/health_document_codec.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/pod/share_cipher.dart';
@@ -32,6 +33,21 @@ enum ReceivedShareError {
 /// What this user sees of one sharer's data right now.
 sealed class SharedView {
   const SharedView();
+
+  /// Set when what shows is the copy kept on this device, not a fetch
+  /// just now.
+  AsOf? get asOf => null;
+}
+
+/// When a kept copy was fetched, and whether a fetch is under way or found
+/// their pod out of reach.
+@immutable
+class AsOf {
+  const AsOf(this.fetchedAt, {required this.fetching});
+  final DateTime fetchedAt;
+
+  /// True while a fetch runs; false once it could not reach their pod.
+  final bool fetching;
 }
 
 class SharedViewLoading extends SharedView {
@@ -39,14 +55,20 @@ class SharedViewLoading extends SharedView {
 }
 
 class SharedViewReady extends SharedView {
-  const SharedViewReady(this.data);
+  const SharedViewReady(this.data, {this.asOf});
   final HealthData data;
+
+  @override
+  final AsOf? asOf;
 }
 
 /// A "phases only" share: period days and dates, nothing else.
 class SharedViewPhases extends SharedView {
-  const SharedViewPhases(this.phases);
+  const SharedViewPhases(this.phases, {this.asOf});
   final SharedPhases phases;
+
+  @override
+  final AsOf? asOf;
 }
 
 class SharedViewFailed extends SharedView {
@@ -63,6 +85,9 @@ class ReceivedShareRepository extends ChangeNotifier {
     this._settings,
     this.codec = const HealthDocumentCodec(),
     this.cipher = const ShareCipher(),
+    this.kept,
+    this.connect,
+    this.now = DateTime.now,
   }) {
     _health.addListener(notifyListeners);
   }
@@ -71,6 +96,20 @@ class ReceivedShareRepository extends ChangeNotifier {
   final ShareReader _reader;
   final SettingsStore? _settings;
   ShareInvite? _invite;
+
+  /// The last copy of each share, kept on this device; null where none is
+  /// kept, as on the web.
+  final KeptViews? kept;
+
+  /// Asks the provider for the session before a pod is read, as the
+  /// person's own data does: null when it can be, else what is in the way.
+  final Future<SyncBlock?> Function()? connect;
+
+  /// The clock, for when a copy was fetched and how old it is.
+  final DateTime Function() now;
+
+  /// How long a kept copy may still show once their pod cannot be reached.
+  static const Duration keptFor = Duration(days: 7);
 
   /// This user's WebID, which names the folder on every sharer's pod.
   final String ownWebId;
@@ -142,11 +181,40 @@ class ReceivedShareRepository extends ChangeNotifier {
     return null;
   }
 
+  /// Fetches [share] again. Its kept copy shows meanwhile, and stays when
+  /// their pod cannot be reached.
   Future<void> refresh(ReceivedShare share) async {
-    _views[share.sharerWebId] = const SharedViewLoading();
+    final id = share.sharerWebId;
+    final old = await _keptCopy(id);
+    _views[id] = _keptView(old, fetching: true) ?? const SharedViewLoading();
     notifyListeners();
-    _views[share.sharerWebId] = await _fetch(share);
+    final view = await _fetch(share);
+    _views[id] = switch (view) {
+      SharedViewFailed(error: ReceivedShareError.unreachable) =>
+        _keptView(old, fetching: false) ?? view,
+      _ => view,
+    };
     notifyListeners();
+  }
+
+  /// The copy kept for [sharerWebId] while it is young enough to show.
+  Future<KeptView?> _keptCopy(String sharerWebId) async {
+    final copy = await kept?.read(sharerWebId);
+    if (copy == null || now().difference(copy.fetchedAt) > keptFor) {
+      return null;
+    }
+    return copy;
+  }
+
+  /// [copy] marked with when it was fetched; null without one, or when it
+  /// cannot be read.
+  SharedView? _keptView(KeptView? copy, {required bool fetching}) {
+    if (copy == null) return null;
+    try {
+      return _viewOf(copy.content, AsOf(copy.fetchedAt, fetching: fetching));
+    } on Object {
+      return null;
+    }
   }
 
   /// Fetches every share again, one after another.
@@ -165,21 +233,35 @@ class ReceivedShareRepository extends ChangeNotifier {
 
   Future<void> remove(ReceivedShare share) async {
     _views.remove(share.sharerWebId);
+    await kept?.forget(share.sharerWebId);
     await _health.apply((d) => d.withoutReceived(share.sharerWebId));
   }
 
+  /// Reads [share] from their pod and keeps what opened; when the share
+  /// has ended, its kept copy goes.
   Future<SharedView> _fetch(ReceivedShare share) async {
     try {
+      switch (await connect?.call()) {
+        case SyncBlock.signIn:
+          throw const PodNotLoggedInException();
+        case SyncBlock.network:
+          throw const PodUnavailableException('the provider cannot be reached');
+        case null:
+          break;
+      }
       final root = await _reader.podRootOf(share.sharerWebId);
       final url = SharePlan.forRecipient(ownWebId).documentUrl(root);
       final json = _open(await _reader.readDocument(url), share.code);
-      return switch (_phasesIn(json)) {
-        final phases? => SharedViewPhases(phases),
-        null => SharedViewReady(codec.decode(json)),
-      };
+      final view = _viewOf(json);
+      await kept?.keep(
+        share.sharerWebId,
+        KeptView(content: json, fetchedAt: now()),
+      );
+      return view;
     } on PodNotLoggedInException {
       return const SharedViewFailed(ReceivedShareError.notLoggedIn);
     } on PodAccessException {
+      await kept?.forget(share.sharerWebId);
       return const SharedViewFailed(ReceivedShareError.ended);
     } on PodUnavailableException catch (e) {
       return SharedViewFailed(
@@ -201,6 +283,11 @@ class ReceivedShareRepository extends ChangeNotifier {
       return SharedViewFailed(ReceivedShareError.malformed, detail: '$e');
     }
   }
+
+  SharedView _viewOf(String json, [AsOf? asOf]) => switch (_phasesIn(json)) {
+    final phases? => SharedViewPhases(phases, asOf: asOf),
+    null => SharedViewReady(codec.decode(json), asOf: asOf),
+  };
 
   /// The phases in [json] when it is a phases copy; null for anything else,
   /// which the health document codec then reads.
