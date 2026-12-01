@@ -216,9 +216,12 @@ class HealthData {
   );
 
   /// Records the day's log and lets its flow join, start or shorten a
-  /// period (see [linkPeriods]). An empty [log] clears the day.
+  /// period (see [linkPeriods]). An empty [log] clears the day. A day that
+  /// was dry and stays dry leaves the periods alone, so symptoms logged on
+  /// the day a period was started do not undo the start.
   HealthData withLoggedDay(DailyLog log) {
     final next = log.isEmpty ? withoutDailyLog(log.date) : withDailyLog(log);
+    if (!bleeds(logFor(log.date)) && !bleeds(log)) return next;
     return next.copyWith(
       periods: linkPeriods(next.periods, next.dailyLogs, log.date),
     );

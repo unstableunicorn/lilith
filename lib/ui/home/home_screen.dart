@@ -53,6 +53,7 @@ abstract final class HomeKeys {
   static const Key logPeriod = Key('home.logPeriod');
   static const Key periodInProgress = Key('home.periodInProgress');
   static const Key logToday = Key('home.logToday');
+  static const Key missedFlow = Key('home.missedFlow');
   static const Key periodEnded = Key('home.periodEnded');
   static const Key endToday = Key('home.endToday');
   static const Key endYesterday = Key('home.endYesterday');
@@ -402,6 +403,17 @@ class _PeriodActions extends StatelessWidget {
           'Day $day of your period',
           style: Theme.of(context).textTheme.titleMedium,
         ),
+        if (vm.missedFlowText case final text?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: HomeKeys.missedFlow,
+              onPressed: () =>
+                  context.read<ShellTabs>().openLog(vm.missedFlowDays.first),
+              icon: const Icon(Icons.edit_calendar_rounded),
+              label: Text(text),
+            ),
+          ),
         const SizedBox(height: Space.sm),
         FilledButton.icon(
           key: HomeKeys.logToday,
