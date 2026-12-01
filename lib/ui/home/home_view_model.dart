@@ -12,6 +12,7 @@ import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/domain/period_event.dart';
+import 'package:lilith/domain/period_linker.dart';
 import 'package:lilith/domain/symptom_predictor.dart';
 import 'package:lilith/domain/temperature_reading.dart';
 import 'package:lilith/ui/core/dates.dart';
@@ -214,6 +215,30 @@ class HomeViewModel extends ChangeNotifier {
   int? get periodDay => switch (periodInProgress) {
     final p? => daysBetween(p.startDate, today) + 1,
     null => null,
+  };
+
+  /// The days of the period in progress, up to yesterday and back to the
+  /// last day with flow logged, that have no flow logged; oldest first.
+  List<DateTime> get missedFlowDays {
+    final start = periodInProgress?.startDate;
+    if (start == null) return const [];
+    final days = <DateTime>[];
+    for (
+      var d = addDays(today, -1);
+      !d.isBefore(start) && !bleeds(_repo.data.logFor(d));
+      d = addDays(d, -1)
+    ) {
+      days.insert(0, d);
+    }
+    return days;
+  }
+
+  /// "You didn't log your flow yesterday", or for the last few days; null
+  /// when nothing is missing.
+  String? get missedFlowText => switch (missedFlowDays.length) {
+    0 => null,
+    1 => "You didn't log your flow yesterday",
+    final n => "You haven't logged your flow for the last $n days",
   };
 
   /// Today, then yesterday when the period had begun by then.

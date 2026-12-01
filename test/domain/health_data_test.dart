@@ -259,6 +259,20 @@ void loggedDayTests() {
     expect(d.logFor(june(2))!.painLevel, 3);
   });
 
+  test('a dry log on a day that was not bleeding keeps a started period', () {
+    final started = HealthData.empty.withPeriod(
+      PeriodEvent(startDate: june(1)),
+    );
+    final symptoms = started.withLoggedDay(
+      DailyLog(date: june(1), symptoms: const {Symptom.cramps}),
+    );
+    expect(symptoms.periods, started.periods);
+    final again = symptoms.withLoggedDay(
+      DailyLog(date: june(1), symptoms: const {Symptom.cramps}, painLevel: 2),
+    );
+    expect(again.periods, started.periods);
+  });
+
   test('clearing a day with an empty log removes the log and relinks', () {
     final d = HealthData.empty
         .withLoggedDay(DailyLog(date: june(1), flow: FlowIntensity.medium))

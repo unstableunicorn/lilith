@@ -3,6 +3,7 @@
 
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
+import 'package:lilith/domain/health_profile.dart';
 import 'package:meta/meta.dart';
 
 /// Bleeding days this close to a period belong to it; further apart they
@@ -45,13 +46,16 @@ class PeriodEvent {
   final FlowIntensity? flow;
   final bool ended;
 
-  /// Still going on [today]: started by then, not marked ended, and
-  /// bleeding known within [maxGapDays].
+  /// Still going on [today]: started by then, not marked ended, and either
+  /// bleeding known within [maxGapDays] or, when no flow has been logged
+  /// past the first day, no longer than the longest period the app accepts.
   bool inProgressOn(DateTime today) {
     final d = dateOnly(today);
-    return !ended &&
-        !startDate.isAfter(d) &&
-        daysBetween(lastKnownDay, d) <= maxGapDays;
+    if (ended || startDate.isAfter(d)) return false;
+    if (isOpen) {
+      return daysBetween(startDate, d) < HealthProfile.maxPeriodLength;
+    }
+    return daysBetween(lastKnownDay, d) <= maxGapDays;
   }
 
   /// No end recorded: still going, or never said.

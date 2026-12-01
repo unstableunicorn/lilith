@@ -112,6 +112,21 @@ void main() {
         period: PeriodEvent(startDate: DateTime(2026, 5, 6)),
         want: false,
       ),
+      (
+        name: 'started, no flow logged, day 10',
+        period: PeriodEvent(startDate: DateTime(2026, 4, 26)),
+        want: true,
+      ),
+      (
+        name: 'started, no flow logged, day 11',
+        period: PeriodEvent(startDate: DateTime(2026, 4, 25)),
+        want: false,
+      ),
+      (
+        name: 'started, no flow logged, marked ended',
+        period: PeriodEvent(startDate: may1, ended: true),
+        want: false,
+      ),
     ];
     for (final c in cases) {
       test(c.name, () => expect(c.period.inProgressOn(may5), c.want));
