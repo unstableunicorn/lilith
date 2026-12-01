@@ -274,4 +274,86 @@ void main() {
     await repo.remove(share);
     expect(await kept.read(ana), isNull);
   });
+
+  group('trying again', () {
+    const bo = 'https://pod.example/bo/profile/card#me';
+    final boShare = ReceivedShare(sharerWebId: bo, label: 'Bo', addedOn: june3);
+
+    setUp(() async {
+      final boRoot = Uri.parse('https://pod.example/bo/');
+      reader
+        ..roots[bo] = boRoot
+        ..documents[SharePlan.forRecipient(me).documentUrl(boRoot)] = codec
+            .encode(theirs);
+      await health.apply((d) => d.withReceived(share).withReceived(boShare));
+    });
+
+    test('nothing is owed while what shows was fetched just now', () async {
+      final repo = restart();
+      await repo.refreshAll();
+      expect(repo.owesRetry, isFalse);
+    });
+
+    test('a kept copy shown because their pod was out of reach is owed a '
+        'retry', () async {
+      final repo = await offlineAfter(const Duration(hours: 1));
+      await repo.refresh(share);
+      expect(repo.owesRetry, isTrue);
+    });
+
+    test('a share out of reach with nothing kept is owed a retry', () async {
+      reader.failRead = offline;
+      final repo = restart();
+      await repo.refresh(share);
+      expect(repo.owesRetry, isTrue);
+    });
+
+    group('is not owed when trying again cannot help', () {
+      for (final (name, cause) in <(String, void Function())>[
+        ('the share has ended', () => reader.documents.remove(copyUrl)),
+        ('a sign-in is needed', () => block = SyncBlock.signIn),
+      ]) {
+        test(name, () async {
+          cause();
+          final repo = restart();
+          await repo.refresh(share);
+          expect(repo.owesRetry, isFalse);
+        });
+      }
+    });
+
+    test('retrying fetches only the shares owed, and the fetch replaces '
+        'the kept copy', () async {
+      final repo = restart();
+      await repo.refreshAll();
+      reader.failRead = offline;
+      await repo.refresh(share);
+      reader
+        ..failRead = null
+        ..documents[copyUrl] = codec.encode(newer);
+      final reads = reader.reads;
+      await repo.retry();
+      expect(reader.reads - reads, 1);
+      final view = repo.viewOf(share);
+      expect(view, isA<SharedViewReady>());
+      expect((view as SharedViewReady).data, newer);
+      expect(view.asOf, isNull);
+      expect(repo.owesRetry, isFalse);
+    });
+
+    test('while retrying, what shows stays as it is until the fetch '
+        'answers', () async {
+      final repo = await offlineAfter(const Duration(hours: 1));
+      await repo.refresh(share);
+      reader
+        ..failRead = null
+        ..readGate = Completer<void>();
+      final done = repo.retry();
+      await pumpEventQueue();
+      expect(repo.viewOf(share).asOf?.fetching, isFalse);
+      reader.readGate!.complete();
+      await done;
+      expect(repo.viewOf(share).asOf, isNull);
+    });
+  });
 }
