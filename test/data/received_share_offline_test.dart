@@ -235,6 +235,23 @@ void main() {
     expect(repo.viewOf(share).asOf?.fetchedAt, june3);
   });
 
+  // A widget test only for its clock: time passes when the test says so.
+  testWidgets('a pod that has not answered in 30 seconds counts as out of '
+      'reach', (tester) async {
+    await restart().refresh(share);
+    reader.readGate = Completer<void>();
+    final repo = restart();
+    final done = repo.refresh(share);
+    await tester.pump(const Duration(seconds: 29));
+    expect(repo.viewOf(share).asOf?.fetching, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    final view = repo.viewOf(share);
+    reader.readGate!.complete();
+    await done;
+    expect(view.asOf?.fetching, isFalse);
+    expect(view.asOf?.fetchedAt, june3);
+  });
+
   test('a session the provider no longer has asks for a sign-in', () async {
     await restart().refresh(share);
     block = SyncBlock.signIn;

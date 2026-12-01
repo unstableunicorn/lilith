@@ -89,9 +89,14 @@ class ReceivedShareRepository extends ChangeNotifier implements Retryable {
     this.kept,
     this.connect,
     this.now = DateTime.now,
+    this.patience = const Duration(seconds: 30),
   }) {
     _health.addListener(notifyListeners);
   }
+
+  /// How long a sharer's pod has to answer before it counts as out of
+  /// reach, as for the person's own pod.
+  final Duration patience;
 
   final HealthRepository _health;
   final ShareReader _reader;
@@ -261,6 +266,14 @@ class ReceivedShareRepository extends ChangeNotifier implements Retryable {
     await _health.apply((d) => d.withoutReceived(share.sharerWebId));
   }
 
+  /// The copy on the sharer's pod, as stored there.
+  Future<String> _read(ReceivedShare share) async {
+    final root = await _reader.podRootOf(share.sharerWebId);
+    return await _reader.readDocument(
+      SharePlan.forRecipient(ownWebId).documentUrl(root),
+    );
+  }
+
   /// Reads [share] from their pod and keeps what opened; when the share
   /// has ended, its kept copy goes.
   Future<SharedView> _fetch(ReceivedShare share) async {
@@ -273,9 +286,7 @@ class ReceivedShareRepository extends ChangeNotifier implements Retryable {
         case null:
           break;
       }
-      final root = await _reader.podRootOf(share.sharerWebId);
-      final url = SharePlan.forRecipient(ownWebId).documentUrl(root);
-      final json = _open(await _reader.readDocument(url), share.code);
+      final json = _open(await _read(share).timeout(patience), share.code);
       final view = _viewOf(json);
       await kept?.keep(
         share.sharerWebId,
@@ -296,6 +307,11 @@ class ReceivedShareRepository extends ChangeNotifier implements Retryable {
       return SharedViewFailed(
         ReceivedShareError.unreachable,
         detail: e.message,
+      );
+    } on TimeoutException {
+      return const SharedViewFailed(
+        ReceivedShareError.unreachable,
+        detail: 'no answer in time',
       );
     } on _NeedsCode {
       return const SharedViewFailed(ReceivedShareError.needsCode);
