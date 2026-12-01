@@ -44,3 +44,8 @@ String formatMonth(DateTime month) =>
 String formatShortDate(DateTime day, {required DateTime today}) =>
     '${day.day} ${_months[day.month - 1]}'
     '${day.year == today.year ? '' : ' ${day.year}'}';
+
+/// "09:30", on the 24-hour clock.
+String formatTime(DateTime time) =>
+    '${time.hour.toString().padLeft(2, '0')}:'
+    '${time.minute.toString().padLeft(2, '0')}';

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/health_repository.dart';
+import 'package:lilith/data/kept_views.dart';
+import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/pod/share_plan.dart';
 import 'package:lilith/data/received_share_repository.dart';
 import 'package:lilith/data/session_repository.dart';
@@ -17,6 +19,7 @@ import 'package:lilith/ui/received/received_screen.dart';
 import 'package:lilith/ui/received/shared_person_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../fakes/fake_device_copy.dart';
 import '../../fakes/fake_pod_service.dart';
 import '../../fakes/fake_pod_session_service.dart';
 import '../../fakes/fake_settings_store.dart';
@@ -164,5 +167,41 @@ void main() {
     await pump(tester);
     expect(find.byKey(FollowKeys.cardProblem), findsOneWidget);
     expect(find.byKey(FollowKeys.open), findsOneWidget);
+  });
+
+  testWidgets('their pod out of reach: the card shows the kept copy and '
+      'when it was fetched', (tester) async {
+    final ada = sharer('ada', next: june(29));
+    final kept = DeviceKeptViews(FakeDeviceCopy());
+    received = ReceivedShareRepository(
+      health,
+      reader,
+      ownWebId: auth.webId,
+      kept: kept,
+      now: () => today,
+    );
+    await received.refresh(ada);
+    reader.failRead = const PodUnavailableException('no network');
+    received = ReceivedShareRepository(
+      health,
+      reader,
+      ownWebId: auth.webId,
+      kept: kept,
+      now: () => today,
+    );
+    await health.apply((d) => d.withMode(AppMode.both).withReceived(ada));
+    await pump(tester);
+    expect(find.byKey(FollowKeys.cardAsOf), findsOneWidget);
+    expect(find.byKey(FollowKeys.cardProblem), findsNothing);
+  });
+
+  testWidgets('a fetch just now says nothing on the card about when', (
+    tester,
+  ) async {
+    final ada = sharer('ada', next: june(29));
+    await health.apply((d) => d.withMode(AppMode.both).withReceived(ada));
+    await pump(tester);
+    expect(find.byKey(FollowKeys.open), findsOneWidget);
+    expect(find.byKey(FollowKeys.cardAsOf), findsNothing);
   });
 }

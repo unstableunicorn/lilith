@@ -57,6 +57,22 @@ class SharedPersonViewModel extends ChangeNotifier {
   };
 
   bool get isLoading => view is SharedViewLoading;
+
+  /// True while their pod is being asked, whatever shows meanwhile.
+  bool get isFetching => isLoading || (view.asOf?.fetching ?? false);
+
+  /// "As of 3 Jun, 09:30: can't reach Ana's pod right now", while what
+  /// shows is the copy kept on this device; null for a fetch just now.
+  String? get asOfText {
+    final asOf = view.asOf;
+    if (asOf == null) return null;
+    final when = fetchedWhen(asOf, today: today);
+    final whose = "${share.label}'s pod";
+    return asOf.fetching
+        ? 'As of $when: fetching from $whose…'
+        : "As of $when: can't reach $whose right now";
+  }
+
   bool get hasData => data?.hasData ?? phases?.hasData ?? false;
 
   /// True when their copy could not be fetched or read.

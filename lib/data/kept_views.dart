@@ -1,6 +1,7 @@
 // The last copy of each share this person was given, kept on the device so
 // it can be shown when the sharer's pod cannot be reached.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:lilith/data/device_copy.dart';
@@ -44,8 +45,10 @@ class DeviceKeptViews implements KeptViews {
 
   final DeviceCopy _copy;
 
-  // Changes run one at a time, each on what the one before left.
-  Future<void> _last = Future.value();
+  // The change under way, if any: changes run one at a time, each on what
+  // the one before left. Nothing is held between them, so no future
+  // outlives the zone it was made in.
+  Future<void>? _busy;
 
   @override
   Future<KeptView?> read(String sharerWebId) async =>
@@ -61,13 +64,21 @@ class DeviceKeptViews implements KeptViews {
 
   Future<void> _change(
     Map<String, KeptView> Function(Map<String, KeptView> all) change,
-  ) => _last = _last.then((_) async {
+  ) async {
+    for (var busy = _busy; busy != null; busy = _busy) {
+      await busy;
+    }
+    final done = Completer<void>();
+    _busy = done.future;
     try {
       await _write(change(await _all()));
     } on DeviceCopyException {
       // Only a convenience: the next fetch keeps it again.
+    } finally {
+      _busy = null;
+      done.complete();
     }
-  });
+  }
 
   // What is kept; nothing when the store cannot be opened or read.
   Future<Map<String, KeptView>> _all() async {

@@ -32,6 +32,8 @@ abstract final class SharedPersonKeys {
   static Key calendarDay(DateTime d) => Key('sharedPerson.calendarDay.$d');
   static const Key updated = Key('sharedPerson.updated');
   static const Key disclaimer = Key('sharedPerson.disclaimer');
+  static const Key asOf = Key('sharedPerson.asOf');
+  static const Key tryAgain = Key('sharedPerson.tryAgain');
 }
 
 class SharedPersonScreen extends StatelessWidget {
@@ -96,7 +98,7 @@ class _SharedPersonView extends StatelessWidget {
           key: SharedPersonKeys.refresh,
           tooltip: 'Fetch again',
           icon: const Icon(Icons.refresh_rounded),
-          onPressed: vm.isLoading ? null : vm.refresh,
+          onPressed: vm.isFetching ? null : vm.refresh,
         ),
       ],
       children: const [SharedPersonBody()],
@@ -123,6 +125,16 @@ class SharedPersonBody extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+        if (vm.asOfText case final asOf?) ...[
+          const SizedBox(height: Space.sm),
+          StatusStrip(
+            messageKey: SharedPersonKeys.asOf,
+            message: asOf,
+            actionKey: SharedPersonKeys.tryAgain,
+            actionLabel: 'Try again',
+            onAction: vm.isFetching ? null : vm.refresh,
+          ),
+        ],
         const SizedBox(height: Space.md),
         switch (vm.view) {
           SharedViewLoading() => const BusyIndicator(

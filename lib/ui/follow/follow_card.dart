@@ -77,14 +77,25 @@ class _Person extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final person = context.watch<SharedPersonViewModel>();
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           key: person.hasProblem ? FollowKeys.cardProblem : null,
           person.headline,
-          style: Theme.of(context).textTheme.titleMedium,
+          style: theme.textTheme.titleMedium,
         ),
+        if (person.asOfText case final asOf?) ...[
+          const SizedBox(height: Space.xs),
+          Text(
+            key: FollowKeys.cardAsOf,
+            asOf,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         const SizedBox(height: Space.sm),
         TextButton.icon(
           key: FollowKeys.open,
