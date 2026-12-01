@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/health_repository.dart';
+import 'package:lilith/data/kept_views.dart';
 import 'package:lilith/data/pod/health_document_codec.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/pod/pod_session_service.dart';
@@ -15,6 +16,7 @@ import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/pod_provider.dart';
 import 'package:lilith/ui/settings/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../fakes/fake_device_copy.dart';
 import '../../fakes/fake_pod_service.dart';
@@ -31,11 +33,13 @@ void main() {
 
   late FakePodService pod;
   late FakeDeviceCopy device;
+  late FakeDeviceCopy shares;
   late FakePodSessionService auth;
   late SessionRepository session;
 
   setUp(() async {
     pod = FakePodService();
+    shares = FakeDeviceCopy()..survivesSignOut = true;
     device = FakeDeviceCopy(
       DeviceDocument(content: codec.encode(data), unsent: false),
     )..survivesSignOut = true;
@@ -64,16 +68,29 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      harness(
-        session: session,
-        setup: SetupRepository(FakePodSetupService()),
-        health: health,
-        child: const SettingsScreen(),
+      Provider.value(
+        value: SharesCopyFor((_) => onPhone ? shares : null),
+        child: harness(
+          session: session,
+          setup: SetupRepository(FakePodSetupService()),
+          health: health,
+          child: const SettingsScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
     return health;
   }
+
+  testWidgets('saying yes removes the copy of shares kept on the phone '
+      'too', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(SettingsKeys.removeFromDevice));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(SettingsKeys.removeConfirm));
+    await tester.pumpAndSettle();
+    expect(shares.clears, 1);
+  });
 
   testWidgets('on a phone it is offered, and asks before doing it', (
     tester,

@@ -23,6 +23,7 @@ abstract final class FollowKeys {
   static const Key card = Key('follow.card');
   static const Key open = Key('follow.open');
   static const Key cardProblem = Key('follow.cardProblem');
+  static const Key cardAsOf = Key('follow.cardAsOf');
 }
 
 class FollowScreen extends StatelessWidget {

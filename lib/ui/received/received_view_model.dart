@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:lilith/data/received_share_repository.dart';
 import 'package:lilith/domain/share.dart';
+import 'package:lilith/ui/core/dates.dart';
 import 'package:lilith/ui/share/share_view_model.dart';
 
 class ReceivedViewModel extends ChangeNotifier {
@@ -135,9 +136,12 @@ class ReceivedViewModel extends ChangeNotifier {
   /// Looks at the shares not fetched yet, when the list opens.
   Future<void> refreshUnseen() => _repo.refreshUnseen();
 
-  /// "Up to date", "Ended", "Could not fetch", or "Checking…" while unknown.
+  /// "Up to date", "Ended", "Could not fetch", "As of 3 Jun, 09:30" for a
+  /// kept copy, or "Checking…" while a fetch runs.
   String stateText(ReceivedShare share) => switch (_repo.viewOf(share)) {
     SharedViewLoading() => 'Checking…',
+    SharedView(asOf: AsOf(fetching: true)) => 'Checking…',
+    SharedView(:final AsOf asOf) => 'As of ${fetchedWhen(asOf, today: now())}',
     SharedViewReady() || SharedViewPhases() => 'Up to date',
     SharedViewFailed(error: ReceivedShareError.ended) => 'Ended',
     SharedViewFailed() => 'Could not fetch',
@@ -170,6 +174,11 @@ String receivedSummary(List<ReceivedShare> received) =>
       1 => '${received.single.label} shares with you',
       final n => '$n people share with you',
     };
+
+/// "3 Jun, 09:30": when a kept copy was fetched.
+String fetchedWhen(AsOf asOf, {required DateTime today}) =>
+    '${formatShortDate(asOf.fetchedAt, today: today)}, '
+    '${formatTime(asOf.fetchedAt)}';
 
 /// Why an add failed, for the user.
 String describeReceivedError(ReceivedShareError error) => switch (error) {

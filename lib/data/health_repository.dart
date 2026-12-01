@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/pod/health_document_codec.dart';
 import 'package:lilith/data/pod/pod_service.dart';
+import 'package:lilith/data/sync_driver.dart';
 import 'package:lilith/domain/data_protection.dart';
 import 'package:lilith/domain/health_data.dart';
 
@@ -33,7 +34,7 @@ enum SyncBlock {
   signIn,
 }
 
-class HealthRepository extends ChangeNotifier {
+class HealthRepository extends ChangeNotifier implements Retryable {
   HealthRepository(
     this._pod, {
     required this.protection,
@@ -91,6 +92,16 @@ class HealthRepository extends ChangeNotifier {
 
   /// Whether unsent changes are on their way to the pod right now.
   bool get isSending => _sending;
+
+  // Trying again helps with a pod that could not be reached; a session
+  // that is gone needs the person to sign in.
+  @override
+  bool get owesRetry =>
+      _blockedBy != SyncBlock.signIn &&
+      (_unsent || _blockedBy == SyncBlock.network);
+
+  @override
+  Future<void> retry() => sync();
 
   /// Reads the document. A missing document is an empty one. Does nothing
   /// once loaded unless [force]; concurrent calls share one read.

@@ -82,12 +82,17 @@ class EncryptedDeviceCopy implements DeviceCopy {
     required this.webId,
     required this.files,
     required this.keys,
+    this.name = 'copy',
     Random? random,
     this.deriveKey = securityKeyBytes,
   }) : _random = random ?? Random.secure();
 
   /// Whose copy this is.
   final String webId;
+
+  /// Which of the person's copies this is: its file and key are named
+  /// after it.
+  final String name;
   final DeviceFiles files;
   final DeviceKeys keys;
   final Random _random;
@@ -112,8 +117,8 @@ class EncryptedDeviceCopy implements DeviceCopy {
   List<int> get _who => sha256.convert(utf8.encode(webId)).bytes;
   String get _id =>
       sha256.convert(utf8.encode(webId)).toString().substring(0, 32);
-  String get _fileName => 'copy-$_id';
-  String get _keyName => 'device_copy_key_$_id';
+  String get _fileName => '$name-$_id';
+  String get _keyName => 'device_${name}_key_$_id';
 
   /// The key a stored secret stands for.
   static Uint8List keyBytes(String secret) => _Secret.parse(secret)!.key;

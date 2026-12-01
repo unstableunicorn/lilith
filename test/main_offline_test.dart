@@ -1,12 +1,16 @@
 // The whole app on a phone with no network: it opens on the copy of the
 // data kept on the device, and catches the pod up when it can.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/export/pdf_report.dart';
+import 'package:lilith/data/kept_views.dart';
 import 'package:lilith/data/pod/health_document_codec.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/pod/pod_session_service.dart';
+import 'package:lilith/data/pod/share_plan.dart';
 import 'package:lilith/data/session_repository.dart';
 import 'package:lilith/data/setup_repository.dart';
 import 'package:lilith/data/wearable/wearable_source.dart';
@@ -15,10 +19,12 @@ import 'package:lilith/domain/data_protection.dart';
 import 'package:lilith/domain/health_data.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/pod_provider.dart';
+import 'package:lilith/domain/share.dart';
 import 'package:lilith/main.dart';
 import 'package:lilith/ui/components/app_menu.dart';
 import 'package:lilith/ui/core/url_opener.dart';
 import 'package:lilith/ui/login/login_screen.dart';
+import 'package:lilith/ui/received/shared_person_screen.dart';
 import 'package:lilith/ui/setup/setup_screen.dart';
 import 'package:lilith/ui/shell/app_shell.dart';
 import 'package:lilith/ui/shell/sync_notice.dart';
@@ -48,14 +54,28 @@ void main() {
   late FakePodService pod;
   late FakeSettingsStore store;
   late FakeDeviceCopy device;
+  late FakeDeviceCopy shares;
+  late FakeShareReader reader;
   late SessionRepository session;
   late PodSession me;
   final asked = <PodSession>[];
+  const ana = 'https://pod.example/ana/profile/card#me';
+  final anaRoot = Uri.parse('https://pod.example/ana/');
+  final share = ReceivedShare(sharerWebId: ana, label: 'Ana', addedOn: clock);
+  final theirs = HealthData.empty.withPeriod(
+    PeriodEvent(startDate: DateTime(2026, 11, 10)),
+  );
 
   setUp(() {
     asked.clear();
     auth = FakePodSessionService();
     me = PodSession(webId: auth.webId, provider: PodProvider.unstableUnicorn);
+    shares = FakeDeviceCopy();
+    reader = FakeShareReader()..roots[ana] = anaRoot;
+    reader.documents[SharePlan.forRecipient(auth.webId)
+        .documentUrl(anaRoot)] = codec.encode(
+      theirs,
+    );
     podSetup = FakePodSetupService();
     pod = FakePodService(
       documents: {DataProtection.plain.documentPath: codec.encode(data)},
@@ -102,8 +122,9 @@ void main() {
       asked.add(who);
       return device;
     },
+    sharesCopyFor: (_) => shares,
     shareService: FakeShareService(),
-    shareReader: FakeShareReader(),
+    shareReader: reader,
     settings: store,
     biometrics: FakeBiometrics(),
     now: () => clock,
@@ -126,6 +147,59 @@ void main() {
 
   HealthData onPod() =>
       codec.decode(pod.documents[DataProtection.plain.documentPath]!);
+
+  /// Following Ana, whose copy an earlier run fetched an hour ago.
+  Future<void> followAna() async {
+    final following = data.withMode(AppMode.partner).withReceived(share);
+    device.stored = DeviceDocument(
+      content: codec.encode(following),
+      unsent: false,
+    );
+    pod.documents[DataProtection.plain.documentPath] = codec.encode(following);
+    await DeviceKeptViews(shares).keep(
+      ana,
+      KeptView(
+        content: codec.encode(theirs),
+        fetchedAt: DateTime.now().subtract(const Duration(hours: 1)),
+      ),
+    );
+  }
+
+  group('a share someone gave', () {
+    testWidgets('with no network, the person followed shows from the copy '
+        'kept on the phone, with when it was fetched', (tester) async {
+      await followAna();
+      goOffline();
+      reader.failRead = offline;
+      await start(tester);
+      expect(find.byKey(SharedPersonKeys.asOf), findsOneWidget);
+      expect(find.byKey(SharedPersonKeys.failed), findsNothing);
+    });
+
+    testWidgets('when the network comes back, waiting a little brings their '
+        'copy afresh', (tester) async {
+      await followAna();
+      goOffline();
+      reader.failRead = offline;
+      await start(tester);
+      comeOnline();
+      reader.failRead = null;
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.byKey(SharedPersonKeys.asOf), findsNothing);
+      expect(find.byKey(SharedPersonKeys.failed), findsNothing);
+    });
+
+    testWidgets('logging out locks the copy of shares too', (tester) async {
+      comeOnline();
+      await start(tester);
+      await tester.tap(find.byKey(AppMenuKeys.button).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AppMenuKeys.item(AppMenuAction.logout)));
+      await tester.pumpAndSettle();
+      expect(shares.locks, 1);
+    });
+  });
 
   testWidgets('with no network the app opens on the data kept on the phone', (
     tester,
@@ -260,17 +334,35 @@ void main() {
     expect(device.locks, 1);
   });
 
-  group('the security key reaches the copy of whoever is signed in', () {
-    test('signed in: their copy is given it', () async {
+  group('the security key reaches the copies of whoever is signed in', () {
+    test('signed in: each of their copies is given it', () async {
       auth.restored = me;
       await session.restore();
-      final handOn = securityKeyHandler(session, (_) => device);
+      final handOn = securityKeyHandler(session, [
+        (_) => device,
+        (_) => shares,
+      ]);
       await handOn('the key');
       expect(device.securityKeys, ['the key']);
+      expect(shares.securityKeys, ['the key']);
+    });
+
+    test('the copies take it together, not one waiting for the '
+        'other', () async {
+      auth.restored = me;
+      await session.restore();
+      device.keyGate = Completer<void>();
+      final done = securityKeyHandler(session, [(_) => device, (_) => shares])(
+        'the key',
+      );
+      await pumpEventQueue();
+      expect(shares.securityKeys, ['the key']);
+      device.keyGate!.complete();
+      await done;
     });
 
     test('nobody signed in: nothing happens', () async {
-      final handOn = securityKeyHandler(session, (_) => device);
+      final handOn = securityKeyHandler(session, [(_) => device]);
       await handOn('the key');
       expect(device.securityKeys, isEmpty);
     });
@@ -278,7 +370,7 @@ void main() {
     test('where no copy is kept: nothing happens', () async {
       auth.restored = me;
       await session.restore();
-      await securityKeyHandler(session, (_) => null)('the key');
+      await securityKeyHandler(session, [(_) => null])('the key');
     });
   });
 

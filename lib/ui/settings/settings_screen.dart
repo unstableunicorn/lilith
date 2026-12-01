@@ -3,6 +3,7 @@
 
 import 'package:lilith/data/app_lock_repository.dart';
 import 'package:lilith/data/health_repository.dart';
+import 'package:lilith/data/kept_views.dart';
 import 'package:lilith/data/page_settings_repository.dart';
 import 'package:lilith/data/session_repository.dart';
 import 'package:lilith/data/setup_repository.dart';
@@ -256,6 +257,7 @@ class SettingsScreen extends StatelessWidget {
     HealthRepository health,
   ) async {
     final session = context.read<SessionRepository>();
+    final sharesCopy = context.read<SharesCopyFor?>();
     final navigator = Navigator.of(context);
     final yes = await showDialog<bool>(
       context: context,
@@ -283,6 +285,7 @@ class SettingsScreen extends StatelessWidget {
     );
     if (yes != true) return;
     await health.deviceCopy?.clear();
+    if (session.session case final who?) await sharesCopy?.of(who)?.clear();
     // Settings sits over the tabs: gone before the login screen replaces
     // them.
     navigator.popUntil((route) => route.isFirst);
