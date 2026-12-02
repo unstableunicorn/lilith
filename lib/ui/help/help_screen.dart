@@ -10,6 +10,7 @@ import 'package:lilith/ui/core/data_route.dart';
 import 'package:lilith/ui/profile/profile_screen.dart';
 import 'package:lilith/ui/reminders/reminders_screen.dart';
 import 'package:lilith/ui/settings/settings_screen.dart';
+import 'package:lilith/ui/shell/app_router.dart';
 import 'package:lilith/ui/shell/shell_tabs.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -106,11 +107,8 @@ class HelpScreen extends StatelessWidget {
   };
 
   /// Closes Help, and whatever it was opened over, to show [tab].
-  static void _show(BuildContext context, ShellTab tab) {
-    final tabs = context.read<ShellTabs>();
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    tabs.show(tab);
-  }
+  static void _show(BuildContext context, ShellTab tab) =>
+      AppRouterDelegate.of(context).showTab(tab);
 
   static IconData _topicIcon(HelpTopic topic) => switch (topic) {
     HelpTopic.appLock => Icons.lock_outline_rounded,

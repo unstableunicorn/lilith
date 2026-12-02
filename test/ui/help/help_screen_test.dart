@@ -11,9 +11,11 @@ import 'package:lilith/ui/help/help_screen.dart';
 import 'package:lilith/ui/profile/profile_screen.dart';
 import 'package:lilith/ui/reminders/reminders_screen.dart';
 import 'package:lilith/ui/settings/settings_screen.dart';
+import 'package:lilith/ui/shell/app_router.dart';
 import 'package:lilith/ui/shell/shell_tabs.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../fakes/fake_browser_history.dart';
 import '../../fakes/fake_pod_service.dart';
 import '../../fakes/fake_pod_session_service.dart';
 import '../../fakes/fake_pod_setup_service.dart';
@@ -39,6 +41,7 @@ void main() {
   late SetupRepository setup;
   late HealthRepository health;
   late ShellTabs tabs;
+  late FakeBrowserHistory history;
 
   setUp(() async {
     store = FakeSettingsStore();
@@ -50,9 +53,11 @@ void main() {
     );
     await health.load();
     tabs = ShellTabs();
+    history = FakeBrowserHistory();
   });
 
-  /// Help opened over a page standing in for the tabs, as the menu does.
+  /// Help opened over a page standing in for the tabs, as the menu does,
+  /// under the app's router in a browser.
   Future<void> pump(
     WidgetTester tester, {
     AppMode mode = AppMode.tracker,
@@ -62,20 +67,26 @@ void main() {
     tester.view.physicalSize = const Size(800, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final router = AppRouterDelegate(
+      tabs: tabs,
+      history: history,
+      child: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openHelp(context),
+            child: const Text('Open help'),
+          ),
+        ),
+      ),
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       harness(
         session: SessionRepository(FakePodSessionService(), store),
         setup: setup,
         health: health,
         tabs: tabs,
-        child: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => openHelp(context),
-              child: const Text('Open help'),
-            ),
-          ),
-        ),
+        child: Router(routerDelegate: router),
       ),
     );
     await tester.tap(find.text('Open help'));
@@ -141,12 +152,17 @@ void main() {
     await tapKey(tester, HelpKeys.topic(HelpTopic.sharing));
     expect(find.byType(HelpScreen), findsNothing);
     expect(tabs.current, ShellTab.pod);
+    expect(history.backs, 0);
   });
 
-  testWidgets('a tab closes Help and shows that tab', (tester) async {
+  // Stepping the browser back for Help would land on the tab under it and
+  // undo the switch (seen on the web, 2026-12-03).
+  testWidgets('a tab closes Help and shows that tab, stepping the browser '
+      'nothing back', (tester) async {
     await pump(tester);
     await tapKey(tester, HelpKeys.tab(ShellTab.history));
     expect(find.byType(HelpScreen), findsNothing);
     expect(tabs.current, ShellTab.history);
+    expect(history.backs, 0);
   });
 }
