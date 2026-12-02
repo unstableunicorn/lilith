@@ -293,6 +293,25 @@ void v8Tests() {
         jsonDecode(codec.encode(HealthData.empty)) as Map<String, dynamic>;
     expect(json.containsKey('mode'), isFalse);
     expect(json.containsKey('following'), isFalse);
+    expect(json.containsKey('guideDismissed'), isFalse);
+  });
+
+  test('a put-away set-up guide round-trips at v8 without a version bump', () {
+    const codec = HealthDocumentCodec();
+    final data = HealthData.empty.withGuideDismissed();
+    final json = jsonDecode(codec.encode(data)) as Map<String, dynamic>;
+    expect(json['version'], 8);
+    expect(json['guideDismissed'], isTrue);
+    expect(codec.decode(codec.encode(data)).guideDismissed, isTrue);
+  });
+
+  test('a v8 document written before the guide shows it', () {
+    const codec = HealthDocumentCodec();
+    expect(codec.decode('{"version":8}').guideDismissed, isFalse);
+    expect(
+      codec.decode('{"version":8,"guideDismissed":"yes"}').guideDismissed,
+      isFalse,
+    );
   });
 
   test('who is followed round-trips at v8 without a version bump', () {

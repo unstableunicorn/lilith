@@ -30,6 +30,27 @@ void main() {
     expect(d.profile.conditions, {ReproductiveCondition.pcos});
   });
 
+  group('the set-up guide', () {
+    test('shows until it is put away', () {
+      expect(HealthData.empty.guideDismissed, isFalse);
+    });
+
+    test('once put away, stays away, the data kept', () {
+      final before = HealthData.empty.withReading(reading(may1, 36.4));
+      final after = before.withGuideDismissed();
+      expect(after.guideDismissed, isTrue);
+      expect(after.readings, before.readings);
+      expect(after, isNot(before));
+    });
+
+    test('later changes keep it away', () {
+      final d = HealthData.empty.withGuideDismissed().withReading(
+        reading(may1, 36.4),
+      );
+      expect(d.guideDismissed, isTrue);
+    });
+  });
+
   test('collections cannot be changed from outside', () {
     final d = HealthData.empty.withReading(reading(may1, 36.4));
     expect(d.readings.clear, throwsUnsupportedError);

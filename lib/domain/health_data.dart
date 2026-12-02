@@ -38,6 +38,7 @@ class HealthData {
     this.mode,
     this.following,
     Set<LogGroup>? logGroups,
+    this.guideDismissed = false,
   }) : logGroups = logGroups == null ? null : Set.unmodifiable(logGroups),
        readings = List.unmodifiable(readings.sortedBy((r) => r.date)),
        wearableNights = List.unmodifiable(
@@ -120,6 +121,13 @@ class HealthData {
     },
   );
 
+  /// Whether the set-up guide on Today has been put away. Kept in the pod
+  /// document, so it stays away on every device.
+  final bool guideDismissed;
+
+  /// Puts the set-up guide on Today away for good.
+  HealthData withGuideDismissed() => copyWith(guideDismissed: true);
+
   /// True once any cycle data has been logged.
   bool get hasData =>
       readings.isNotEmpty ||
@@ -140,8 +148,10 @@ class HealthData {
     AppMode? mode,
     String? following,
     Set<LogGroup>? logGroups,
+    bool? guideDismissed,
   }) => HealthData(
     logGroups: logGroups ?? this.logGroups,
+    guideDismissed: guideDismissed ?? this.guideDismissed,
     mode: mode ?? this.mode,
     following: following ?? this.following,
     readings: readings ?? this.readings,
@@ -339,7 +349,8 @@ class HealthData {
       _list.equals(other.wearableNights, wearableNights) &&
       other.mode == mode &&
       other.following == following &&
-      _groups.equals(other.logGroups, logGroups);
+      _groups.equals(other.logGroups, logGroups) &&
+      other.guideDismissed == guideDismissed;
 
   @override
   int get hashCode => Object.hash(
@@ -355,5 +366,6 @@ class HealthData {
     mode,
     following,
     _groups.hash(logGroups),
+    guideDismissed,
   );
 }
