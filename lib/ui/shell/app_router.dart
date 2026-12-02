@@ -71,6 +71,31 @@ class AppRouterDelegate extends RouterDelegate<AppLocation>
     tabs.openLog(day);
   }
 
+  /// The app's router, from any page under it.
+  static AppRouterDelegate of(BuildContext context) =>
+      Router.of(context).routerDelegate as AppRouterDelegate;
+
+  /// Shows [tab], closing the pages over the tabs, as a link on a page
+  /// does. Stepping the browser back for the pages would land on the tab
+  /// they were opened over and undo the switch, so on the web the tab's
+  /// entry takes the place of the page's instead.
+  void showTab(ShellTab tab) {
+    final closing = _pages.count > 0;
+    _following = true;
+    try {
+      navigatorKey.currentState?.popUntil((route) => route.isFirst);
+      tabs.show(tab);
+    } finally {
+      _following = false;
+    }
+    final context = navigatorKey.currentContext;
+    if (closing && context != null) {
+      Router.neglect(context, _report);
+    } else {
+      _report();
+    }
+  }
+
   /// The browser moved to [configuration]: close pages and change tab to
   /// match. A page closed earlier cannot be opened again, so going forward
   /// to one leaves the app where it is.

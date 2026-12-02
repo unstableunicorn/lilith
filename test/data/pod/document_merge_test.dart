@@ -268,6 +268,23 @@ void main() {
       );
       expect(merged.mode, AppMode.partner);
     });
+
+    test('the set-up guide put away on the pod alone stays away', () {
+      final merged = merge(
+        did((d) => d.withDailyLog(log(day2)), at: later),
+        did((d) => d.withGuideDismissed(), at: earlier),
+      );
+      expect(merged.guideDismissed, isTrue);
+      expect(merged.dailyLogs, hasLength(2));
+    });
+
+    test('the set-up guide put away on this device alone stays away', () {
+      final merged = merge(
+        did((d) => d.withGuideDismissed(), at: earlier),
+        did((d) => d.withDailyLog(log(day2)), at: later),
+      );
+      expect(merged.guideDismissed, isTrue);
+    });
   });
 
   group('the times kept with the result', () {

@@ -28,6 +28,7 @@ const Map<String, List<String>> _wholes = {
   'mode': ['mode'],
   'following': ['following'],
   'logGroups': ['logGroups', 'logGroupsOffered'],
+  'guideDismissed': ['guideDismissed'],
 };
 
 /// The pieces of [doc] by key, in the document's order.

@@ -193,6 +193,51 @@ void main() {
     });
   });
 
+  // A link on a page, such as Help's, that goes to a tab.
+  group('showTab', () {
+    testWidgets('closes the page and shows the tab', (tester) async {
+      await pump(tester);
+      await tap(tester, _open);
+      router.showTab(ShellTab.history);
+      await tester.pumpAndSettle();
+      expect(pageOpen(), isFalse);
+      expect(onTab(ShellTab.history), isTrue);
+    });
+
+    testWidgets('on the web the tab takes the entry of the page, stepping '
+        'nothing back', (tester) async {
+      await pump(tester);
+      await tap(tester, _open);
+      reported.clear();
+      router.showTab(ShellTab.history);
+      await tester.pumpAndSettle();
+      expect(history.backs, 0);
+      expect(reported, [('/history', true)]);
+    });
+
+    testWidgets('with no page open it is a tab switch like any other', (
+      tester,
+    ) async {
+      await pump(tester);
+      router.showTab(ShellTab.history);
+      await tester.pumpAndSettle();
+      expect(onTab(ShellTab.history), isTrue);
+      expect(reported, [('/history', false)]);
+    });
+
+    testWidgets('off the web it closes the page and shows the tab', (
+      tester,
+    ) async {
+      await pump(tester, web: false);
+      await tap(tester, _open);
+      router.showTab(ShellTab.history);
+      await tester.pumpAndSettle();
+      expect(pageOpen(), isFalse);
+      expect(onTab(ShellTab.history), isTrue);
+      expect(history.backs, 0);
+    });
+  });
+
   testWidgets('a tab switch adds a browser entry for the tab', (tester) async {
     await pump(tester);
     await tap(tester, const Key('show.history'));

@@ -12,6 +12,7 @@ import 'package:lilith/ui/core/dates.dart';
 import 'package:lilith/ui/core/repository_errors.dart';
 import 'package:lilith/ui/core/url_opener.dart';
 import 'package:lilith/ui/follow/follow_card.dart';
+import 'package:lilith/ui/help/help_screen.dart';
 import 'package:lilith/ui/home/home_view_model.dart';
 import 'package:lilith/ui/learn/learn_screen.dart';
 import 'package:lilith/ui/log/log_summary.dart';
@@ -69,6 +70,9 @@ abstract final class HomeKeys {
   static const Key invite = InviteKeys.card;
   static const Key acceptInvite = InviteKeys.accept;
   static const Key dismissInvite = InviteKeys.dismiss;
+  static const Key guide = Key('home.guide');
+  static const Key openGuide = Key('home.openGuide');
+  static const Key dismissGuide = Key('home.dismissGuide');
 }
 
 class HomeScreen extends StatelessWidget {
@@ -155,6 +159,7 @@ class _HomeViewState extends State<_HomeView> {
         if (!vm.isLoaded)
           const BusyIndicator(key: HomeKeys.loading, label: 'Loading your data')
         else ...[
+          if (vm.showsGuide) _GuideCard(vm: vm),
           if (vm.followsSomeone) FollowCard(now: vm.now),
           if (!vm.hasData)
             _WelcomeCard(vm: vm)
@@ -565,6 +570,48 @@ class _FactCard extends StatelessWidget {
 }
 
 /// Nothing logged yet: where the user is in their cycle, in one tap.
+/// Points a newcomer to Help, until they put it away (owner, 2026-11-26:
+/// "a dismissible panel on today page ... that can take you to a help page").
+class _GuideCard extends StatelessWidget {
+  const _GuideCard({required this.vm});
+
+  final HomeViewModel vm;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: HomeKeys.guide,
+    icon: Icons.help_outline_rounded,
+    title: 'Getting started',
+    tone: CardTone.highlight,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'A short guide to setting Lilith up, and where things are. '
+          'Help stays in the menu after you hide this.',
+        ),
+        const SizedBox(height: Space.sm),
+        Wrap(
+          spacing: Space.sm,
+          children: [
+            FilledButton.icon(
+              key: HomeKeys.openGuide,
+              onPressed: () => openHelp(context),
+              icon: const Icon(Icons.help_outline_rounded),
+              label: const Text('Show me how'),
+            ),
+            TextButton(
+              key: HomeKeys.dismissGuide,
+              onPressed: vm.dismissGuide,
+              child: const Text('Hide this'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 class _WelcomeCard extends StatelessWidget {
   const _WelcomeCard({required this.vm});
 

@@ -8,12 +8,13 @@ import 'package:lilith/ui/about/about_screen.dart';
 import 'package:lilith/ui/core/app_links.dart';
 import 'package:lilith/ui/core/data_route.dart';
 import 'package:lilith/ui/core/url_opener.dart';
+import 'package:lilith/ui/help/help_screen.dart';
 import 'package:lilith/ui/profile/profile_screen.dart';
 import 'package:lilith/ui/settings/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-enum AppMenuAction { profile, settings, about, androidApp, logout }
+enum AppMenuAction { profile, settings, help, about, androidApp, logout }
 
 abstract final class AppMenuKeys {
   static const Key button = Key('appMenu.button');
@@ -73,6 +74,7 @@ class AppMenu extends StatelessWidget {
     onSelected: (action) => switch (action) {
       AppMenuAction.profile => pushWithData(context, const ProfileScreen()),
       AppMenuAction.settings => pushWithData(context, const SettingsScreen()),
+      AppMenuAction.help => openHelp(context),
       AppMenuAction.androidApp => context.read<Downloader>()(
         AppLinks.androidApk,
       ),
@@ -100,6 +102,15 @@ class AppMenu extends StatelessWidget {
         child: const ListTile(
           leading: Icon(Icons.settings_rounded),
           title: Text('Settings'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+      PopupMenuItem(
+        key: AppMenuKeys.item(AppMenuAction.help),
+        value: AppMenuAction.help,
+        child: const ListTile(
+          leading: Icon(Icons.help_outline_rounded),
+          title: Text('Help'),
           contentPadding: EdgeInsets.zero,
         ),
       ),

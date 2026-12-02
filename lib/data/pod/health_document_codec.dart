@@ -201,6 +201,7 @@ class HealthDocumentCodec {
       // start out shown.
       'logGroupsOffered': [for (final g in LogGroup.values) g.name],
     },
+    if (data.guideDismissed) 'guideDismissed': true,
   };
 
   /// Reads any supported version; blank content is an empty document.
@@ -249,6 +250,7 @@ class HealthDocumentCodec {
           doc['logGroups'],
           offered: doc['logGroupsOffered'],
         ),
+        guideDismissed: doc['guideDismissed'] == true,
       );
       return onceFactors.isEmpty
           ? data
