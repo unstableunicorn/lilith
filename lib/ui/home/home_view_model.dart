@@ -71,6 +71,13 @@ class HomeViewModel extends ChangeNotifier {
   /// Whether Today also shows the person they follow.
   bool get followsSomeone => _repo.data.modeInForce.followsSomeone;
 
+  /// Whether Today shows the set-up guide, once the data is in: until the
+  /// person puts it away.
+  bool get showsGuide => !_repo.data.guideDismissed;
+
+  /// Puts the set-up guide away on every device.
+  Future<void> dismissGuide() => _repo.apply((d) => d.withGuideDismissed());
+
   CyclePrediction get prediction => predictor.predict(
     readings: _repo.data.readings,
     periods: _repo.data.periods,
