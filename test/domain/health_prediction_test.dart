@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
+import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/health_data.dart';
 import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/health_profile.dart';
@@ -32,6 +33,8 @@ final List<TemperatureReading> withShift = [
 ];
 
 void main() {
+  perimenopauseTests();
+
   test('predicts from the periods and readings in the data', () {
     final p = predictor.forData(HealthData(periods: regular), today: today);
     expect(p.method, PredictionMethod.cycleAverage);
@@ -86,5 +89,41 @@ void main() {
       predictor.forData(data, today: today).method,
       PredictionMethod.paused,
     );
+  });
+}
+
+void perimenopauseTests() {
+  final chip = HealthProfile(
+    conditions: const {ReproductiveCondition.perimenopause},
+  );
+  // Cycles of 26, 40 and 31 days, the last starting on 12 May.
+  final varying = periodsOn([
+    DateTime(2026, 2, 4),
+    DateTime(2026, 3, 2),
+    DateTime(2026, 4, 11),
+    DateTime(2026, 5, 12),
+  ]);
+
+  test('the Perimenopause chip gives a window', () {
+    final p = predictor.forData(
+      HealthData(periods: varying, profile: chip),
+      today: DateTime(2026, 5, 20),
+    );
+    expect(p.windowStart, DateTime(2026, 6, 7));
+    expect(p.windowEnd, DateTime(2026, 6, 21));
+  });
+
+  test('a year after the last spotting day nothing is predicted', () {
+    final spotted = DateTime(2026, 6, 2);
+    final p = predictor.forData(
+      HealthData(
+        periods: varying,
+        dailyLogs: [DailyLog(date: spotted, flow: FlowIntensity.spotting)],
+        profile: chip,
+      ),
+      today: DateTime(2027, 6, 2),
+    );
+    expect(p.method, PredictionMethod.yearWithoutPeriod);
+    expect(p.lastBleeding, spotted);
   });
 }

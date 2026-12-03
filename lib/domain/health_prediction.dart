@@ -4,6 +4,7 @@
 import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/health_data.dart';
 import 'package:lilith/domain/health_profile.dart';
+import 'package:lilith/domain/perimenopause.dart';
 
 extension HealthPrediction on CyclePredictor {
   /// The prediction for [data] on [today].
@@ -18,6 +19,8 @@ extension HealthPrediction on CyclePredictor {
       suppressShift: profile.usesHormonalContraception,
       maxConfidence: confidenceCapFor(profile.regularity),
       factors: profile.lifeFactors,
+      perimenopause: profile.hasPerimenopause,
+      lastBleeding: lastBleedingDay(data.periods, data.dailyLogs, today: today),
     );
   }
 }

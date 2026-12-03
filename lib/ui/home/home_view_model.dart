@@ -103,7 +103,8 @@ class HomeViewModel extends ChangeNotifier {
           '${p.cycleCount} recorded ${p.cycleCount == 1 ? 'cycle' : 'cycles'}.',
     PredictionMethod.insufficientData => 'Not enough data yet.',
     PredictionMethod.paused ||
-    PredictionMethod.awaitingPeriod => pauseText(p, today: today)!,
+    PredictionMethod.awaitingPeriod ||
+    PredictionMethod.yearWithoutPeriod => pauseText(p, today: today)!,
   }.withSuppressionNote(p);
 
   /// Today's cycle day and phase.

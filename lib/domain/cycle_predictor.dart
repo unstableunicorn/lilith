@@ -5,6 +5,8 @@
 // therefore dates ovulation, and ovulation plus the luteal length dates the
 // next period. Without a visible rise, the average cycle length is used.
 
+import 'dart:math' as math;
+
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/life_factor.dart';
 import 'package:lilith/domain/period_event.dart';
@@ -38,6 +40,10 @@ enum PredictionMethod {
   /// A life factor has ended and no period has been logged since: nothing
   /// to predict from until one is.
   awaitingPeriod,
+
+  /// In perimenopause, a year has passed since the last bleeding, when
+  /// menopause is usually confirmed: nothing is predicted.
+  yearWithoutPeriod,
 }
 
 enum PredictionConfidence { none, low, medium, high }
@@ -59,16 +65,29 @@ class CyclePrediction {
     this.shiftSuppressed = false,
     this.shiftSeries = TemperatureSeries.none,
     this.pausedBy,
+    this.windowStart,
+    this.windowEnd,
+    this.lastBleeding,
   });
 
   /// The life factor in force, when [method] is [PredictionMethod.paused].
   final LifeFactor? pausedBy;
 
-  /// True when nothing is predicted because of a life factor, in force or
-  /// just ended.
+  /// In perimenopause, the first and last day the next period may start:
+  /// the last start plus the shortest and the longest recent cycle.
+  final DateTime? windowStart;
+  final DateTime? windowEnd;
+
+  /// The last day of bleeding, when [method] is
+  /// [PredictionMethod.yearWithoutPeriod].
+  final DateTime? lastBleeding;
+
+  /// True when nothing is predicted: a life factor is in force or just
+  /// ended, or a year has passed without a period in perimenopause.
   bool get isOnHold =>
       method == PredictionMethod.paused ||
-      method == PredictionMethod.awaitingPeriod;
+      method == PredictionMethod.awaitingPeriod ||
+      method == PredictionMethod.yearWithoutPeriod;
 
   final PredictionMethod method;
   final PredictionConfidence confidence;
@@ -133,7 +152,10 @@ class CyclePredictor {
   /// is left out of the average.
   static const int settlingDays = 3;
 
-  /// Predict relative to [today]; readings after it are ignored.
+  /// Predict relative to [today]; readings after it are ignored. With
+  /// [perimenopause], cycles up to a year long count, the next period is
+  /// also given as a window, and nothing is predicted a year after
+  /// [lastBleeding].
   CyclePrediction predict({
     required List<TemperatureReading> readings,
     required List<PeriodEvent> periods,
@@ -143,6 +165,8 @@ class CyclePredictor {
     bool suppressShift = false,
     PredictionConfidence? maxConfidence,
     List<LifeFactor> factors = const [],
+    bool perimenopause = false,
+    DateTime? lastBleeding,
   }) {
     final result = _predict(
       readings: readings,
@@ -152,6 +176,8 @@ class CyclePredictor {
       usualCycleLength: usualCycleLength,
       suppressShift: suppressShift,
       factors: factors,
+      perimenopause: perimenopause,
+      lastBleeding: lastBleeding,
     );
     if (result.isOnHold ||
         maxConfidence == null ||
@@ -172,6 +198,8 @@ class CyclePredictor {
       periodCount: result.periodCount,
       shiftSuppressed: result.shiftSuppressed,
       shiftSeries: result.shiftSeries,
+      windowStart: result.windowStart,
+      windowEnd: result.windowEnd,
     );
   }
 
@@ -183,6 +211,8 @@ class CyclePredictor {
     required int? usualCycleLength,
     required bool suppressShift,
     required List<LifeFactor> factors,
+    required bool perimenopause,
+    required DateTime? lastBleeding,
   }) {
     final now = dateOnly(today);
     final sorted = [...periods]
@@ -200,7 +230,7 @@ class CyclePredictor {
       for (var i = 1; i < starts.length; i++)
         if (!cycleOverlapsFactor(starts[i - 1], starts[i], factors))
           daysBetween(starts[i - 1], starts[i]),
-    ].where((d) => d > 10 && d < 90).toList();
+    ].where((d) => d > 10 && d < (perimenopause ? 366 : 90)).toList();
     if (pausedBy != null ||
         factorSinceLastPeriod(factors, sorted, today: now)) {
       return CyclePrediction(
@@ -215,8 +245,25 @@ class CyclePredictor {
         pausedBy: pausedBy,
       );
     }
+    if (lastBleeding case final bled?
+        when perimenopause &&
+            !now.isBefore(DateTime(bled.year + 1, bled.month, bled.day))) {
+      return CyclePrediction(
+        method: PredictionMethod.yearWithoutPeriod,
+        confidence: PredictionConfidence.none,
+        lastBleeding: bled,
+      );
+    }
 
     final lastStart = starts.last;
+    final recent = cycleLengths.skip(math.max(0, cycleLengths.length - 6));
+    final hasWindow = perimenopause && recent.length >= 2;
+    final windowStart = hasWindow
+        ? addDays(lastStart, recent.reduce(math.min))
+        : null;
+    final windowEnd = hasWindow
+        ? addDays(lastStart, recent.reduce(math.max))
+        : null;
     final currentCycleDay = daysBetween(lastStart, now) + 1;
     final average = cycleLengths.isEmpty
         ? null
@@ -289,6 +336,8 @@ class CyclePredictor {
       averagePeriodLength: averagePeriod,
       periodCount: periodLengths.length,
       shiftSuppressed: suppressShift,
+      windowStart: windowStart,
+      windowEnd: windowEnd,
     );
   }
 
