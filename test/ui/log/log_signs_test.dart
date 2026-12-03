@@ -4,6 +4,7 @@ import 'package:lilith/data/session_repository.dart';
 import 'package:lilith/domain/body_signs.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/data_protection.dart';
+import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/ui/log/log_screen.dart';
 import 'package:lilith/ui/log/log_view_model.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,6 +147,30 @@ void main() {
       vm.toggleSkin(SkinSign.oily);
       expect(vm.shows(LogGroup.skin), isTrue, reason: 'until saved');
     });
+
+    test('menopause signs toggle on and off, several at once', () {
+      vm
+        ..toggleMenopause(MenopauseSign.hotFlushes)
+        ..toggleMenopause(MenopauseSign.nightSweats)
+        ..toggleMenopause(MenopauseSign.hotFlushes);
+      expect(vm.signs.menopause, {MenopauseSign.nightSweats});
+      expect(vm.isDirty, isTrue);
+    });
+
+    test('menopause signs show on a day that holds them, even without the '
+        'chip', () async {
+      await health.apply(
+        (d) => d.withDailyLog(
+          DailyLog(
+            date: yesterday,
+            signs: BodySigns(menopause: const {MenopauseSign.brainFog}),
+          ),
+        ),
+      );
+      expect(vm.shows(LogGroup.menopause), isFalse);
+      vm.pickDate(yesterday);
+      expect(vm.shows(LogGroup.menopause), isTrue);
+    });
   });
 
   group('LogScreen', () {
@@ -200,7 +225,11 @@ void main() {
       tester,
     ) async {
       await health.apply((d) {
-        var next = d;
+        var next = d.withProfile(
+          HealthProfile(
+            conditions: const {ReproductiveCondition.perimenopause},
+          ),
+        );
         for (final g in LogGroup.values) {
           next = next.withLogGroup(g, shown: true);
         }
@@ -209,6 +238,9 @@ void main() {
       await pump(tester);
       for (final g in LogGroup.values) {
         expect(find.byKey(LogKeys.group(g)), findsOneWidget, reason: g.name);
+      }
+      for (final m in MenopauseSign.values) {
+        expect(find.byKey(LogKeys.menopause(m)), findsOneWidget);
       }
       for (final s in [null, ...SleepQuality.values]) {
         expect(find.byKey(LogKeys.sleep(s)), findsOneWidget);

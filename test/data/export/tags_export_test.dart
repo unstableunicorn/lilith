@@ -44,7 +44,7 @@ void main() {
 
     test('writes the tags as written, joined like symptoms', () {
       final line = csv.text([ExportRow(date: day, log: log)]).split('\r\n')[1];
-      expect(line, '2026-06-02,,,,,,2,,,,,,,,,calm,,,,,,Night shift; travel,');
+      expect(line, '2026-06-02,,,,,,2,,,,,,,,,calm,,,,,,Night shift; travel,,');
     });
 
     test('a day without tags leaves the column blank', () {
@@ -56,7 +56,7 @@ void main() {
             ),
           ])
           .split('\r\n')[1];
-      expect(line, '2026-06-02,,,,,,1,,,,,,,,,,,,,,,,');
+      expect(line, '2026-06-02,,,,,,1,,,,,,,,,,,,,,,,,');
     });
   });
 

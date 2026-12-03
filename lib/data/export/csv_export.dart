@@ -59,6 +59,7 @@ class CsvExport {
     'pregnancy_test',
     'tags',
     'miscarriage',
+    'menopause',
   ];
 
   ExportFile build(List<ExportRow> rows, {required DateTime today}) =>
@@ -113,6 +114,11 @@ class CsvExport {
         '',
       ..._signs(log?.signs ?? BodySigns.none),
       if (log?.miscarriage ?? false) 'yes' else '',
+      _names(
+        MenopauseSign.values.where(
+          (log?.signs ?? BodySigns.none).menopause.contains,
+        ),
+      ),
     ];
   }
 

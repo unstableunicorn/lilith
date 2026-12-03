@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lilith/domain/body_signs.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/health_data.dart';
 import 'package:lilith/domain/health_profile.dart';
@@ -28,6 +29,47 @@ void main() {
     );
     expect(d.hasData, isFalse);
     expect(d.profile.conditions, {ReproductiveCondition.pcos});
+  });
+
+  group('menopause signs on Log', () {
+    final chip = HealthProfile(
+      conditions: const {ReproductiveCondition.perimenopause},
+    );
+
+    test('show only with the Perimenopause chip', () {
+      expect(
+        HealthData.empty.shownLogGroups,
+        isNot(contains(LogGroup.menopause)),
+      );
+      expect(
+        HealthData(profile: chip).shownLogGroups,
+        contains(LogGroup.menopause),
+      );
+    });
+
+    test('switching another group without the chip keeps them for it', () {
+      final d = HealthData.empty
+          .withLogGroup(LogGroup.sleep, shown: true)
+          .withProfile(chip);
+      expect(
+        d.shownLogGroups,
+        containsAll([LogGroup.sleep, LogGroup.menopause]),
+      );
+    });
+
+    test('once hidden they stay hidden with the chip', () {
+      final d = HealthData(profile: chip)
+          .withLogGroup(LogGroup.menopause, shown: false);
+      expect(d.shownLogGroups, isNot(contains(LogGroup.menopause)));
+    });
+
+    test('can be switched on or off only with the chip', () {
+      expect(
+        HealthData.empty.offeredLogGroups,
+        isNot(contains(LogGroup.menopause)),
+      );
+      expect(HealthData(profile: chip).offeredLogGroups, LogGroup.values);
+    });
   });
 
   group('the set-up guide', () {

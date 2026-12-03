@@ -121,6 +121,7 @@ class LogViewModel extends ChangeNotifier {
 
   bool _holds(BodySigns signs, LogGroup group) => switch (group) {
     LogGroup.moods => signs.moods.isNotEmpty,
+    LogGroup.menopause => signs.menopause.isNotEmpty,
     LogGroup.sleep => signs.sleep != null,
     LogGroup.digestion => signs.digestion.isNotEmpty,
     LogGroup.skin => signs.skin.isNotEmpty,
@@ -136,6 +137,8 @@ class LogViewModel extends ChangeNotifier {
 
   void toggleMood(Mood mood) =>
       _sign(signs.copyWith(moods: _toggled(signs.moods, mood)));
+  void toggleMenopause(MenopauseSign sign) =>
+      _sign(signs.copyWith(menopause: _toggled(signs.menopause, sign)));
   void toggleDigestion(Digestion sign) =>
       _sign(signs.copyWith(digestion: _toggled(signs.digestion, sign)));
   void toggleSkin(SkinSign sign) =>

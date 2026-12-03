@@ -106,18 +106,32 @@ class HealthData {
   HealthData withFollowed(String sharerWebId) =>
       copyWith(following: sharerWebId);
 
-  /// The groups the Log tab shows beyond flow, symptoms and pain: moods
-  /// only until the person chooses.
-  Set<LogGroup> get shownLogGroups => logGroups ?? LogGroup.defaults;
+  /// The groups the Log tab shows beyond flow, symptoms and pain: the
+  /// defaults until the person chooses, and the menopause signs only with
+  /// the Perimenopause chip.
+  Set<LogGroup> get shownLogGroups => {
+    for (final g in _chosenLogGroups)
+      if (g != LogGroup.menopause || profile.hasPerimenopause) g,
+  };
+
+  Set<LogGroup> get _chosenLogGroups => logGroups ?? LogGroup.defaults;
+
+  /// The groups that can be switched on or off: the menopause signs only
+  /// with the Perimenopause chip.
+  List<LogGroup> get offeredLogGroups => [
+    for (final g in LogGroup.values)
+      if (g != LogGroup.menopause || profile.hasPerimenopause) g,
+  ];
 
   /// The groups chosen; null until the person has chosen any.
   final Set<LogGroup>? logGroups;
 
-  /// Shows or hides [group] on the Log tab.
+  /// Shows or hides [group] on the Log tab. The others keep their choice,
+  /// the menopause signs too while the chip is off.
   HealthData withLogGroup(LogGroup group, {required bool shown}) => copyWith(
     logGroups: {
       for (final g in LogGroup.values)
-        if (g == group ? shown : shownLogGroups.contains(g)) g,
+        if (g == group ? shown : _chosenLogGroups.contains(g)) g,
     },
   );
 

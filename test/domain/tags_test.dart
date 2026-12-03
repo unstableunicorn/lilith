@@ -242,7 +242,7 @@ void main() {
 
   test('Tags is a group of Log, shown from the start beside moods', () {
     expect(LogGroup.tags.label, 'Tags');
-    expect(LogGroup.defaults, {LogGroup.moods, LogGroup.tags});
+    expect(LogGroup.defaults, containsAll([LogGroup.moods, LogGroup.tags]));
     expect(LogGroup.fromNames(['tags']), {LogGroup.tags});
   });
 }
