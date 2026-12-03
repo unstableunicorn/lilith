@@ -14,6 +14,7 @@ import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/page_settings.dart';
+import 'package:lilith/domain/perimenopause.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/temperature_reading.dart';
 import 'package:lilith/domain/wearable_night.dart';
@@ -87,6 +88,40 @@ class HistoryViewModel extends ChangeNotifier {
     today: today,
     factors: _repo.data.profile.lifeFactors,
   );
+
+  /// Why the cycles count as irregular, or null when they do not.
+  CycleIrregularity? get irregularity => cycleIrregularity(
+    _repo.data.periods,
+    _repo.data.dailyLogs,
+    today: today,
+    factors: _repo.data.profile.lifeFactors,
+    perimenopause: _repo.data.profile.hasPerimenopause,
+  );
+
+  /// What the irregular-cycles note says, its figures first.
+  String irregularText(CycleIrregularity i) => [
+    if (i.spread case final s?)
+      'Your cycles have varied by $s days over the last six months.',
+    if (i.gap case final g?) 'You have gone $g days without bleeding.',
+    if (i.spread == null && i.gap == null)
+      'Your cycle lengths keep changing by a week or more.',
+    _irregularCauses,
+  ].join(' ');
+
+  static const _irregularCauses =
+      'Irregular cycles have many causes, among them perimenopause, thyroid '
+      'problems, PCOS and stress. Worth raising with a doctor.';
+
+  /// The STRAW+10 stage in words, with the chip; null without one.
+  String? stageText(CycleIrregularity i) => switch (i.stage) {
+    TransitionStage.early =>
+      'With perimenopause, this fits the early menopausal transition: cycle '
+          'lengths changing by a week or more, again within ten cycles.',
+    TransitionStage.late =>
+      'With perimenopause, this fits the late menopausal transition: '
+          '$longGapDays days or more without a period.',
+    null => null,
+  };
 
   /// E.g. "26 to 30 days, average 28.0, usually within ±2.0 days, over 3
   /// cycles".

@@ -7,3 +7,9 @@ const Source menopauseSource = Source(
   'NHS',
   'https://www.nhs.uk/conditions/menopause/symptoms/',
 );
+
+/// The stages of the menopausal transition (Harlow et al., 2012).
+const Source strawSource = Source(
+  'STRAW+10',
+  'https://pmc.ncbi.nlm.nih.gov/articles/PMC3340903/',
+);
