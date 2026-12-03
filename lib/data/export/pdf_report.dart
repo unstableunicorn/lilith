@@ -13,10 +13,10 @@ import 'package:lilith/domain/export_file.dart';
 import 'package:lilith/domain/export_rows.dart';
 import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_data.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/domain/life_factor.dart';
 import 'package:lilith/domain/page_settings.dart';
-import 'package:lilith/ui/home/home_view_model.dart' show confidenceCapFor;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -107,16 +107,7 @@ ReportContent reportContent(
   FertileWindowMode fertileWindowMode = FertileWindowMode.hidden,
 }) {
   final rows = exportRows(data, range: range, today: today);
-  final prediction = predictor.predict(
-    readings: data.readings,
-    periods: data.periods,
-    today: today,
-    nights: data.wearableNights,
-    usualCycleLength: data.profile.usualCycleLength,
-    suppressShift: data.profile.usesHormonalContraception,
-    maxConfidence: confidenceCapFor(data.profile.regularity),
-    factors: data.profile.lifeFactors,
-  );
+  final prediction = predictor.forData(data, today: today);
   final window = fertileWindowMode == FertileWindowMode.hidden
       ? null
       : fertileWindowFor(

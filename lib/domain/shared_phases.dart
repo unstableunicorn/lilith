@@ -7,6 +7,7 @@ import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_data.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:meta/meta.dart';
@@ -183,15 +184,7 @@ SharedPhases sharedPhases(
   CyclePredictor predictor = const CyclePredictor(),
 }) {
   final hormonal = data.profile.usesHormonalContraception;
-  final prediction = predictor.predict(
-    readings: data.readings,
-    periods: data.periods,
-    today: today,
-    nights: data.wearableNights,
-    usualCycleLength: data.profile.usualCycleLength,
-    suppressShift: hormonal,
-    factors: data.profile.lifeFactors,
-  );
+  final prediction = predictor.forData(data, today: today);
   return SharedPhases(
     updatedOn: today,
     periods: [for (final p in data.periods) p.copyWith(clearFlow: true)],

@@ -11,6 +11,7 @@ import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/cycle_statistics.dart';
 import 'package:lilith/domain/day.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/period_reminders.dart';
 
 class PeriodReminderRepository {
@@ -55,14 +56,7 @@ class PeriodReminderRepository {
     if (!applies || !_notifications.isAvailable) return;
     final at = now();
     final today = dateOnly(at);
-    final prediction = predictor.predict(
-      readings: data.readings,
-      periods: data.periods,
-      today: today,
-      nights: data.wearableNights,
-      usualCycleLength: data.profile.usualCycleLength,
-      factors: data.profile.lifeFactors,
-    );
+    final prediction = predictor.forData(data, today: today);
     // Under a life factor nothing is predicted, so nothing is scheduled.
     final plan = periodRemindersFor(
       predictedStart: prediction.predictedNextPeriod,

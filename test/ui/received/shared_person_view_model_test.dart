@@ -146,6 +146,23 @@ void main() {
     expect(vm.summaryLine(vm.days[1]), isNotNull);
   });
 
+  test('their shared hormonal contraception stops the shift search', () async {
+    reader.documents[copyUrl] = codec.encode(
+      theirs
+          .withProfile(HealthProfile(contraception: Contraception.implant))
+          .withReadings([
+            for (var d = 14; d <= 31; d++)
+              TemperatureReading(
+                date: DateTime(2026, 5, d),
+                celsius: d < 26 ? 36.4 : 36.8,
+              ),
+          ]),
+    );
+    await vm.refresh();
+    expect(vm.prediction!.shiftSuppressed, isTrue);
+    expect(vm.prediction!.estimatedOvulation, isNull);
+  });
+
   group('their forecast for the week', () {
     // Cramps and an irritable mood on the first three days of two cycles;
     // a third cycle starts today.

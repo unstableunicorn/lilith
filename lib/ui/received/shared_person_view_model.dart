@@ -9,6 +9,7 @@ import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_data.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/share.dart';
 import 'package:lilith/domain/shared_phases.dart';
 import 'package:lilith/domain/symptom_predictor.dart';
@@ -133,13 +134,7 @@ class SharedPersonViewModel extends ChangeNotifier {
       leadingBlanks(year: month.year, month: month.month);
 
   CyclePrediction? get prediction => switch (data) {
-    final d? => predictor.predict(
-      readings: d.readings,
-      periods: d.periods,
-      today: today,
-      nights: d.wearableNights,
-      factors: d.profile.lifeFactors,
-    ),
+    final d? => predictor.forData(d, today: today),
     null => null,
   };
 

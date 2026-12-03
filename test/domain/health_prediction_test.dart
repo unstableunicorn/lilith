@@ -1,0 +1,90 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lilith/domain/cycle_predictor.dart';
+import 'package:lilith/domain/health_data.dart';
+import 'package:lilith/domain/health_prediction.dart';
+import 'package:lilith/domain/health_profile.dart';
+import 'package:lilith/domain/life_factor.dart';
+import 'package:lilith/domain/period_event.dart';
+import 'package:lilith/domain/temperature_reading.dart';
+
+const predictor = CyclePredictor();
+final today = DateTime(2026, 6, 20);
+
+List<PeriodEvent> periodsOn(List<DateTime> starts) => [
+  for (final s in starts) PeriodEvent(startDate: s),
+];
+
+/// Three 28-day cycles, the last starting on 1 Jun.
+final List<PeriodEvent> regular = periodsOn([
+  DateTime(2026, 3, 9),
+  DateTime(2026, 4, 6),
+  DateTime(2026, 5, 4),
+  DateTime(2026, 6),
+]);
+
+/// Readings from 1 Jun with a sustained rise from 12 Jun.
+final List<TemperatureReading> withShift = [
+  for (var d = 1; d <= 19; d++)
+    TemperatureReading(
+      date: DateTime(2026, 6, d),
+      celsius: d < 12 ? 36.4 : 36.8,
+    ),
+];
+
+void main() {
+  test('predicts from the periods and readings in the data', () {
+    final p = predictor.forData(HealthData(periods: regular), today: today);
+    expect(p.method, PredictionMethod.cycleAverage);
+    expect(p.predictedNextPeriod, DateTime(2026, 6, 29));
+  });
+
+  test('hormonal contraception on the profile stops the shift search', () {
+    final data = HealthData(
+      periods: regular,
+      readings: withShift,
+      profile: HealthProfile(contraception: Contraception.combinedPill),
+    );
+    final p = predictor.forData(data, today: today);
+    expect(p.shiftSuppressed, isTrue);
+    expect(p.method, PredictionMethod.cycleAverage);
+  });
+
+  test('irregular cycles on the profile cap the confidence at low', () {
+    final data = HealthData(
+      periods: regular,
+      profile: HealthProfile(regularity: CycleRegularity.irregular),
+    );
+    expect(
+      predictor.forData(data, today: today).confidence,
+      PredictionConfidence.low,
+    );
+  });
+
+  test('the usual cycle length seeds a first prediction', () {
+    final data = HealthData(
+      periods: periodsOn([DateTime(2026, 6)]),
+      profile: HealthProfile(usualCycleLength: 32),
+    );
+    final p = predictor.forData(data, today: today);
+    expect(p.method, PredictionMethod.usualCycleLength);
+    expect(p.predictedNextPeriod, DateTime(2026, 7, 3));
+  });
+
+  test('a pregnancy on the profile pauses predictions', () {
+    final data = HealthData(
+      periods: regular,
+      profile: HealthProfile(
+        lifeFactors: [
+          LifeFactor(
+            kind: LifeFactorKind.pregnant,
+            start: DateTime(2026, 6, 10),
+          ),
+        ],
+      ),
+    );
+    expect(
+      predictor.forData(data, today: today).method,
+      PredictionMethod.paused,
+    );
+  });
+}

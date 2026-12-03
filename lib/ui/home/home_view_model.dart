@@ -9,7 +9,7 @@ import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
-import 'package:lilith/domain/health_profile.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/period_linker.dart';
@@ -78,16 +78,7 @@ class HomeViewModel extends ChangeNotifier {
   /// Puts the set-up guide away on every device.
   Future<void> dismissGuide() => _repo.apply((d) => d.withGuideDismissed());
 
-  CyclePrediction get prediction => predictor.predict(
-    readings: _repo.data.readings,
-    periods: _repo.data.periods,
-    today: today,
-    nights: _repo.data.wearableNights,
-    usualCycleLength: _repo.data.profile.usualCycleLength,
-    suppressShift: _repo.data.profile.usesHormonalContraception,
-    maxConfidence: confidenceCapFor(_repo.data.profile.regularity),
-    factors: _repo.data.profile.lifeFactors,
-  );
+  CyclePrediction get prediction => predictor.forData(_repo.data, today: today);
 
   static String _riseText(CyclePrediction p) =>
       p.shiftSeries == TemperatureSeries.wearable
@@ -291,14 +282,6 @@ class HomeViewModel extends ChangeNotifier {
     super.dispose();
   }
 }
-
-/// Irregular cycles cap how sure a prediction may claim to be.
-PredictionConfidence? confidenceCapFor(CycleRegularity? regularity) =>
-    switch (regularity) {
-      CycleRegularity.irregular => PredictionConfidence.low,
-      CycleRegularity.somewhatIrregular => PredictionConfidence.medium,
-      CycleRegularity.regular || null => null,
-    };
 
 extension on String {
   String withSuppressionNote(CyclePrediction p) => p.shiftSuppressed

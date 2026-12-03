@@ -12,6 +12,7 @@ import 'package:lilith/domain/cycle_statistics.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/temperature_reading.dart';
@@ -366,15 +367,7 @@ class HistoryViewModel extends ChangeNotifier {
   /// temperature shift gave one.
   ChartSpan? get lutealSpan => lutealSpanFor(prediction);
 
-  CyclePrediction get prediction => predictor.predict(
-    readings: _repo.data.readings,
-    periods: _repo.data.periods,
-    today: today,
-    nights: _repo.data.wearableNights,
-    usualCycleLength: _repo.data.profile.usualCycleLength,
-    suppressShift: _repo.data.profile.usesHormonalContraception,
-    factors: _repo.data.profile.lifeFactors,
-  );
+  CyclePrediction get prediction => predictor.forData(_repo.data, today: today);
 
   DateTime? _month;
 
