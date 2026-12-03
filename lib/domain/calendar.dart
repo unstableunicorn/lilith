@@ -73,7 +73,15 @@ List<CalendarDay> calendarMonth(
   ];
 }
 
+/// The predicted period's days, or in perimenopause every day of the
+/// window it may start in.
 Set<DateTime> _predictedDays(CyclePrediction? prediction, HealthData data) {
+  if ((prediction?.windowStart, prediction?.windowEnd) case (
+    final from?,
+    final to?,
+  )) {
+    return {for (var d = from; !d.isAfter(to); d = addDays(d, 1)) d};
+  }
   final start = prediction?.predictedNextPeriod;
   if (start == null) return const {};
   final length =

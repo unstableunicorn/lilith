@@ -51,6 +51,25 @@ void main() {
       expect(predicted, [1, 2, 3]);
     });
 
+    test('in perimenopause, every day of the window is marked', () {
+      final window = CyclePrediction(
+        method: PredictionMethod.cycleAverage,
+        confidence: PredictionConfidence.medium,
+        predictedNextPeriod: june(22),
+        averagePeriodLength: 4,
+        windowStart: june(14),
+        windowEnd: june(27),
+      );
+      final days = calendarMonth(data, window, year: 2026, month: 6);
+      expect(
+        [
+          for (final d in days)
+            if (d.predictedPeriod) d.date.day,
+        ],
+        [for (var d = 14; d <= 27; d++) d],
+      );
+    });
+
     test('a logged period day is never also predicted', () {
       final overlapping = data.withPeriod(PeriodEvent(startDate: june(30)));
       final days = calendarMonth(overlapping, prediction, year: 2026, month: 6);
