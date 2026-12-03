@@ -12,6 +12,7 @@ import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/share.dart';
 import 'package:lilith/domain/temperature_reading.dart';
+import 'package:lilith/ui/core/dates.dart';
 import 'package:lilith/ui/received/shared_person_view_model.dart';
 
 import '../../fakes/fake_pod_service.dart';
@@ -161,6 +162,51 @@ void main() {
     await vm.refresh();
     expect(vm.prediction!.shiftSuppressed, isTrue);
     expect(vm.prediction!.estimatedOvulation, isNull);
+  });
+
+  group('their Perimenopause chip, shared with moods and signs', () {
+    HealthData ticked(int year, {DateTime? lastEnd}) {
+      var d = HealthData.empty.withProfile(
+        HealthProfile(conditions: const {ReproductiveCondition.perimenopause}),
+      );
+      // Cycles of 26, 40 and 31 days; in 2026 the window is 7 to 21 Jun.
+      for (final (m, day) in [(2, 4), (3, 2), (4, 11), (5, 12)]) {
+        d = d.withPeriod(
+          PeriodEvent(
+            startDate: DateTime(year, m, day),
+            endDate: m == 5 ? lastEnd : null,
+          ),
+        );
+      }
+      return d;
+    }
+
+    String day(DateTime d) => formatShortDate(d, today: today);
+
+    test('before it opens, the window', () async {
+      reader.documents[copyUrl] = codec.encode(ticked(2026));
+      await vm.refresh();
+      final early = SharedPersonViewModel(
+        repo,
+        share,
+        now: () => DateTime(2026, 6),
+      );
+      expect(early.nextPeriodText, contains(day(DateTime(2026, 6, 7))));
+      expect(early.nextPeriodText, contains(day(DateTime(2026, 6, 21))));
+    });
+
+    test('while it is open, its last day', () async {
+      reader.documents[copyUrl] = codec.encode(ticked(2026));
+      await vm.refresh();
+      expect(vm.nextPeriodText, contains(day(DateTime(2026, 6, 21))));
+    });
+
+    test('a year after their last bleeding, since when', () async {
+      final lastEnd = DateTime(2025, 5, 16);
+      reader.documents[copyUrl] = codec.encode(ticked(2025, lastEnd: lastEnd));
+      await vm.refresh();
+      expect(vm.nextPeriodText, contains(day(lastEnd)));
+    });
   });
 
   group('their forecast for the week', () {

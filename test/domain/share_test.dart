@@ -146,6 +146,27 @@ void main() {
       expect(shared.dailyLogs, isEmpty);
       expect(shared.profile, HealthProfile());
     });
+
+    group('the Perimenopause chip', () {
+      final ticked = HealthData(
+        profile: HealthProfile(
+          conditions: const {
+            ReproductiveCondition.perimenopause,
+            ReproductiveCondition.pcos,
+          },
+        ),
+      );
+
+      test('goes with moods and signs, alone of the conditions', () {
+        expect(sharedView(ticked, includeSigns: true).profile.conditions, {
+          ReproductiveCondition.perimenopause,
+        });
+      });
+
+      test('stays behind without them', () {
+        expect(sharedView(ticked).profile.conditions, isEmpty);
+      });
+    });
   });
 
   group('ShareDuration', () {

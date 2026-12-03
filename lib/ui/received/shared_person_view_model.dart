@@ -138,11 +138,24 @@ class SharedPersonViewModel extends ChangeNotifier {
     null => null,
   };
 
-  /// "Period expected today", "… in 4 days, around 12 Jun", why their
-  /// predictions are paused, or null.
+  /// "Period expected today", "… in 4 days, around 12 Jun", their window
+  /// in perimenopause, why their predictions are paused, or null.
   String? get nextPeriodText {
     if (prediction case final p? when p.isOnHold) {
       return pauseText(p, today: today, theirs: true);
+    }
+    if (prediction case CyclePrediction(
+      windowStart: final start?,
+      windowEnd: final end?,
+    )) {
+      String day(DateTime d) => formatShortDate(d, today: today);
+      final range = '${day(start)} and ${day(end)}';
+      return switch (prediction!.windowPlace(today)!) {
+        WindowPlace.ahead => 'Period expected between $range',
+        WindowPlace.open => 'Period could start any day, by ${day(end)}',
+        WindowPlace.passed =>
+          'Period is later than their usual window, between $range',
+      };
     }
     if (phases?.paused ?? false) return phasesPausedText;
     final date = prediction?.predictedNextPeriod ?? phases?.nextPeriod;
