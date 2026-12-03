@@ -22,6 +22,7 @@ abstract final class RemindersKeys {
   static const Key beforePeriod = Key('reminders.beforePeriod');
   static const Key daysBefore = Key('reminders.daysBefore');
   static const Key whenLate = Key('reminders.whenLate');
+  static const Key windowNote = Key('reminders.windowNote');
   static const Key dose = Key('reminders.dose');
   static const Key doseToggle = Key('reminders.doseToggle');
   static const Key doseSetup = Key('reminders.doseSetup');
@@ -229,12 +230,7 @@ class _PeriodCard extends StatelessWidget {
           key: RemindersKeys.beforePeriod,
           contentPadding: EdgeInsets.zero,
           title: const Text('Before my period'),
-          subtitle: Text(
-            vm.beforePeriod
-                ? '${vm.daysBeforeText} your usual window, as it starts, '
-                      'and on the expected day'
-                : 'Off',
-          ),
+          subtitle: Text(vm.beforePeriodText),
           value: vm.beforePeriod,
           onChanged: vm.setBeforePeriod,
         ),
@@ -254,15 +250,18 @@ class _PeriodCard extends StatelessWidget {
           key: RemindersKeys.whenLate,
           contentPadding: EdgeInsets.zero,
           title: const Text('When it is late'),
-          subtitle: Text(
-            vm.whenLate
-                ? 'As your usual window ends, the day after, then a daily '
-                      'check-in you can snooze'
-                : 'Off',
-          ),
+          subtitle: Text(vm.whenLateText),
           value: vm.whenLate,
           onChanged: vm.setWhenLate,
         ),
+        if (vm.followsWindow)
+          Text(
+            key: RemindersKeys.windowNote,
+            'With perimenopause your reminders follow your usual window. '
+            'Long gaps between periods are common, so there is no daily '
+            'check-in.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
       ],
     ),
   );

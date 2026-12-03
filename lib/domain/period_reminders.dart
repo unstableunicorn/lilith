@@ -68,14 +68,17 @@ class PeriodReminderPlan {
 
 /// The reminders for a period predicted on [predictedStart], give or take
 /// [spread] days, still ahead of [now]. A check-in never falls on or
-/// before [snoozedThrough].
+/// before [snoozedThrough]. In perimenopause the [window] replaces both:
+/// reminders before it opens, and one only after it closes.
 PeriodReminderPlan periodRemindersFor({
   required DateTime? predictedStart,
   required int spread,
   required ReminderSetting setting,
   required DateTime now,
   DateTime? snoozedThrough,
+  ({DateTime start, DateTime end})? window,
 }) {
+  if (window != null) return _windowPlan(window, setting, now: now);
   final p = predictedStart;
   if (p == null) return const PeriodReminderPlan();
   final once = <Reminder>[
@@ -139,6 +142,50 @@ PeriodReminderPlan periodRemindersFor({
             snoozedThrough: snoozedThrough,
           )
         : null,
+  );
+}
+
+/// Perimenopause: before the window opens and on its first day, then
+/// once after it closes. Long gaps are usual, so no daily check-in.
+PeriodReminderPlan _windowPlan(
+  ({DateTime start, DateTime end}) window,
+  ReminderSetting setting, {
+  required DateTime now,
+}) {
+  final once = <Reminder>[
+    if (setting.beforePeriod) ...[
+      Reminder(
+        id: _comingUpId,
+        at: setting.timeOn(addDays(window.start, -setting.daysBefore)),
+        title: 'Your period is coming up',
+        body: setting.daysBefore == 1
+            ? 'Your usual window starts tomorrow.'
+            : 'Your usual window starts in ${setting.daysBefore} days.',
+        exact: true,
+      ),
+      Reminder(
+        id: _windowStartsId,
+        at: setting.timeOn(window.start),
+        title: 'Your period could start any day now',
+        body: 'Today is the start of your usual window.',
+        exact: true,
+      ),
+    ],
+    if (setting.whenLate)
+      Reminder(
+        id: _lateId,
+        at: setting.timeOn(addDays(window.end, 1)),
+        title: 'Your period is past your usual window',
+        body: 'Log it when it starts. Long gaps are common in perimenopause.',
+        actions: logActions,
+        exact: true,
+      ),
+  ];
+  return PeriodReminderPlan(
+    once: [
+      for (final r in once)
+        if (r.at.isAfter(now)) r,
+    ],
   );
 }
 

@@ -53,6 +53,25 @@ class RemindersViewModel extends ChangeNotifier {
   String get daysBeforeText =>
       daysBefore == 1 ? '1 day before' : '$daysBefore days before';
 
+  /// Whether the period reminders follow the perimenopause window.
+  bool get followsWindow => health?.data.profile.hasPerimenopause ?? false;
+
+  /// When the reminders before the period come, or "Off".
+  String get beforePeriodText => !beforePeriod
+      ? 'Off'
+      : followsWindow
+      ? '$daysBeforeText your usual window, and as it starts'
+      : '$daysBeforeText your usual window, as it starts, and on the '
+            'expected day';
+
+  /// When the reminders after a late period come, or "Off".
+  String get whenLateText => !whenLate
+      ? 'Off'
+      : followsWindow
+      ? 'Once, the day after your usual window ends'
+      : 'As your usual window ends, the day after, then a daily check-in '
+            'you can snooze';
+
   Future<void> setBeforePeriod(bool on) async {
     await _repo.setBeforePeriod(on);
     await _repo.checkExact();

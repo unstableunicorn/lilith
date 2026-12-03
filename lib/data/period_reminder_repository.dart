@@ -57,7 +57,7 @@ class PeriodReminderRepository {
     final at = now();
     final today = dateOnly(at);
     final prediction = predictor.forData(data, today: today);
-    // Under a life factor nothing is predicted, so nothing is scheduled.
+    // While predictions are on hold nothing is predicted or scheduled.
     final plan = periodRemindersFor(
       predictedStart: prediction.predictedNextPeriod,
       spread: windowSpreadDays(
@@ -70,6 +70,10 @@ class PeriodReminderRepository {
       setting: _reminders.setting,
       now: at,
       snoozedThrough: await _settings.readSnoozedThrough(),
+      window: switch ((prediction.windowStart, prediction.windowEnd)) {
+        (final start?, final end?) => (start: start, end: end),
+        _ => null,
+      },
     );
     for (final r in plan.once) {
       await _notifications.schedule(r);
