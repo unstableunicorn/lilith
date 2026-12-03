@@ -20,6 +20,7 @@ abstract final class ProfileKeys {
   static const Key saved = Key('profile.saved');
   static Key condition(ReproductiveCondition c) =>
       Key('profile.condition.${c.name}');
+  static const Key perimenopauseHint = Key('profile.perimenopauseHint');
   static Key treatment(FertilityTreatment t) =>
       Key('profile.treatment.${t.name}');
   static Key contraception(Contraception c) =>
@@ -142,6 +143,16 @@ class _ProfileViewState extends State<_ProfileView> {
               ),
           ],
         ),
+        if (vm.explainsPerimenopause)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: Text(
+              key: ProfileKeys.perimenopauseHint,
+              'Perimenopause shows your next period as a window, adds '
+              'menopause signs to Log, and notes a year without a period.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         const SectionHeading('Treatments and contraception'),
         Wrap(
           spacing: Space.sm,
