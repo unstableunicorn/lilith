@@ -37,6 +37,22 @@ DateTime? bleedingAfterYear(
   ].lastOrNull;
 }
 
+/// Whether bleeding on [day] would come a year or more after the last
+/// bleeding before it; false with none before.
+bool comesAYearOn(
+  DateTime day,
+  List<PeriodEvent> periods,
+  List<DailyLog> logs,
+) {
+  final on = dateOnly(day);
+  final before = _bleedingDays(
+    periods,
+    logs,
+    today: addDays(on, -1),
+  ).lastOrNull;
+  return before != null && !on.isBefore(_yearAfter(before));
+}
+
 DateTime _yearAfter(DateTime day) => DateTime(day.year + 1, day.month, day.day);
 
 /// Every day up to [today] with bleeding, oldest first: each day of each

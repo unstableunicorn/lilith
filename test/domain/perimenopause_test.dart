@@ -197,4 +197,42 @@ void main() {
       });
     }
   });
+
+  group('comesAYearOn', () {
+    final day = DateTime(2026, 6, 1);
+    PeriodEvent period(DateTime start) =>
+        PeriodEvent(startDate: start, endDate: addDays(start, 4));
+
+    final cases = <(String, List<PeriodEvent>, List<DailyLog>, bool)>[
+      ('no bleeding before', const [], const [], false),
+      (
+        'a period ended over a year before',
+        [period(DateTime(2025, 5, 1))],
+        const [],
+        true,
+      ),
+      ('a period a month before', [period(DateTime(2026, 5))], const [], false),
+      (
+        'spotting within the year',
+        [period(DateTime(2025, 5, 1))],
+        [DailyLog(date: DateTime(2025, 9), flow: FlowIntensity.spotting)],
+        false,
+      ),
+      (
+        'bleeding on the day itself is not before it',
+        [period(DateTime(2025, 5, 1))],
+        [DailyLog(date: day, flow: FlowIntensity.light)],
+        true,
+      ),
+      (
+        'bleeding after the day is not before it',
+        [period(DateTime(2025, 5, 1)), period(DateTime(2026, 6, 20))],
+        const [],
+        true,
+      ),
+    ];
+    for (final (name, periods, logs, want) in cases) {
+      test(name, () => expect(comesAYearOn(day, periods, logs), want));
+    }
+  });
 }

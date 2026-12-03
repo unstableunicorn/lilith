@@ -9,6 +9,7 @@ import 'package:lilith/domain/contraception_schedule.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/health_profile.dart';
+import 'package:lilith/domain/perimenopause.dart';
 import 'package:lilith/domain/tags.dart' as tags;
 import 'package:lilith/ui/core/dates.dart';
 
@@ -74,6 +75,14 @@ class LogViewModel extends ChangeNotifier {
   }
 
   void setFlow(FlowIntensity flow) => _edit(_draft.copyWith(flow: flow));
+
+  /// With the Perimenopause chip, whether the bleeding chosen for the day
+  /// comes a year or more after the bleeding before it, so a GP should
+  /// check it.
+  bool get bleedingNeedsCheck =>
+      _repo.data.profile.hasPerimenopause &&
+      _draft.flow.isBleeding &&
+      comesAYearOn(_date, _repo.data.periods, _repo.data.dailyLogs);
 
   void toggleSymptom(Symptom symptom) => _edit(
     _draft.copyWith(
