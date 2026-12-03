@@ -1,8 +1,12 @@
 // What the home screen decides: the prediction for today, what was logged,
 // and the two quick actions, a period start and a temperature.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/content/period_facts.dart';
+import 'package:lilith/content/symptom_advice.dart' show Source;
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/domain/cycle_phase.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
@@ -80,6 +84,40 @@ class HomeViewModel extends ChangeNotifier {
 
   CyclePrediction get prediction => predictor.forData(_repo.data, today: today);
 
+  /// Where today falls against the perimenopause window; null without one.
+  WindowPlace? get windowPlace => prediction.windowPlace(today);
+
+  /// Where the reason for a pause comes from, when it has a source.
+  Source? get pauseSource =>
+      prediction.method == PredictionMethod.yearWithoutPeriod
+      ? menopauseSource
+      : null;
+
+  /// The next period in words: the window in perimenopause, else the
+  /// days to the predicted start. Null when nothing is predicted.
+  String? get nextPeriodHeadline {
+    final p = prediction;
+    String day(DateTime d) => formatShortDate(d, today: today);
+    if ((p.windowStart, p.windowEnd) case (final start?, final end?)) {
+      final range = '${day(start)} and ${day(end)}';
+      return switch (p.windowPlace(today)!) {
+        WindowPlace.ahead => 'Next period between $range',
+        WindowPlace.open => 'Your period could start any day, by ${day(end)}',
+        WindowPlace.passed =>
+          'Your period is later than your usual window, between $range',
+      };
+    }
+    final next = p.predictedNextPeriod;
+    if (next == null) return null;
+    final days = daysBetween(today, next);
+    return switch (days) {
+      0 => 'Your period is expected today',
+      1 => 'Your period is expected tomorrow',
+      < 0 => 'Your period was expected ${-days} days ago, on ${day(next)}',
+      _ => 'Next period in $days days, around ${day(next)}',
+    };
+  }
+
   static String _riseText(CyclePrediction p) =>
       p.shiftSeries == TemperatureSeries.wearable
       ? 'A sustained rise in the night temperature from your wearable'
@@ -97,6 +135,11 @@ class HomeViewModel extends ChangeNotifier {
     PredictionMethod.cycleAverage when p.cycleCount == 0 =>
       'Only one period logged, so this assumes a typical '
           '${CyclePredictor.defaultCycleLength}-day cycle.',
+    PredictionMethod.cycleAverage when p.windowStart != null =>
+      'Perimenopause makes cycles vary, so this is the range of your last '
+          '${math.min(p.cycleCount, CyclePredictor.windowCycles)} cycles: '
+          '${daysBetween(p.lastPeriodStart!, p.windowStart!)} to '
+          '${daysBetween(p.lastPeriodStart!, p.windowEnd!)} days.',
     PredictionMethod.cycleAverage =>
       'Based on your average cycle of '
           '${p.averageCycleLength!.toStringAsFixed(1)} days over '

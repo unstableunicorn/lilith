@@ -8,7 +8,6 @@ import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/ui/components/components.dart';
 import 'package:lilith/ui/core/data_route.dart';
-import 'package:lilith/ui/core/dates.dart';
 import 'package:lilith/ui/core/repository_errors.dart';
 import 'package:lilith/ui/core/url_opener.dart';
 import 'package:lilith/ui/follow/follow_card.dart';
@@ -37,7 +36,9 @@ abstract final class HomeKeys {
   static const Key midPeriod = Key('home.midPeriod');
   static const Key notBleeding = Key('home.notBleeding');
   static const Key prediction = Key('home.prediction');
+  static const Key window = Key('home.window');
   static const Key paused = Key('home.paused');
+  static const Key pauseSource = Key('home.pauseSource');
   static const Key estimateNote = Key('home.estimateNote');
   static const Key fertileWindow = Key('home.fertileWindow');
   static const Key disclaimerConceive = Key('home.disclaimerConceive');
@@ -338,7 +339,6 @@ class _PredictionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = vm.prediction;
-    final days = vm.daysUntilNextPeriod;
     return AppCard(
       key: HomeKeys.prediction,
       icon: Icons.favorite_rounded,
@@ -346,10 +346,12 @@ class _PredictionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (days != null && p.predictedNextPeriod != null) ...[
+          if (vm.nextPeriodHeadline case final headline?) ...[
             Text(
-              key: HomeKeys.daysUntil,
-              _daysText(days, p.predictedNextPeriod!),
+              key: vm.windowPlace == null
+                  ? HomeKeys.daysUntil
+                  : HomeKeys.window,
+              headline,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: Space.sm),
@@ -359,6 +361,17 @@ class _PredictionCard extends StatelessWidget {
             const SizedBox(height: Space.sm),
           ],
           Text(key: p.isOnHold ? HomeKeys.paused : null, vm.howText(p)),
+          if (vm.pauseSource case final source?)
+            Align(
+              alignment: Alignment.centerRight,
+              child: ActionChip(
+                key: HomeKeys.pauseSource,
+                avatar: const Icon(Icons.open_in_new_rounded),
+                label: Text(source.name),
+                onPressed: () =>
+                    context.read<UrlOpener>()(Uri.parse(source.url)),
+              ),
+            ),
           if (p.estimatedOvulation != null)
             Padding(
               padding: const EdgeInsets.only(top: Space.sm),
@@ -372,15 +385,6 @@ class _PredictionCard extends StatelessWidget {
       ),
     );
   }
-
-  String _daysText(int days, DateTime date) => switch (days) {
-    0 => 'Your period is expected today',
-    1 => 'Your period is expected tomorrow',
-    < 0 => 'Your period was expected ${-days} days ago, on ${_date(date)}',
-    _ => 'Next period in $days days, around ${_date(date)}',
-  };
-
-  String _date(DateTime d) => formatShortDate(d, today: vm.today);
 }
 
 /// A new period start, or during a period: its day, log today, or end it.

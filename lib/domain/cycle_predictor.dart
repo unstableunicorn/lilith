@@ -130,6 +130,27 @@ class CyclePrediction {
     final next = predictedNextPeriod;
     return next == null ? null : daysBetween(today, next);
   }
+
+  /// Where [today] falls against the window; null without one.
+  WindowPlace? windowPlace(DateTime today) {
+    final (start, end) = (windowStart, windowEnd);
+    if (start == null || end == null) return null;
+    final day = dateOnly(today);
+    if (day.isBefore(start)) return WindowPlace.ahead;
+    return day.isAfter(end) ? WindowPlace.passed : WindowPlace.open;
+  }
+}
+
+/// Where a day falls against the perimenopause window.
+enum WindowPlace {
+  /// Before its first day.
+  ahead,
+
+  /// On or between its first and last day.
+  open,
+
+  /// After its last day.
+  passed,
 }
 
 /// Pure prediction over logged readings and period starts.
@@ -141,6 +162,9 @@ class CyclePredictor {
 
   /// Cycle length used when only one period has been logged.
   static const int defaultCycleLength = 28;
+
+  /// How many of the latest cycles the perimenopause window spans.
+  static const int windowCycles = 6;
 
   /// Rise above the follicular baseline that counts as a shift, in °C.
   static const double shiftThreshold = 0.2;
@@ -256,14 +280,15 @@ class CyclePredictor {
     }
 
     final lastStart = starts.last;
-    final recent = cycleLengths.skip(math.max(0, cycleLengths.length - 6));
-    final hasWindow = perimenopause && recent.length >= 2;
-    final windowStart = hasWindow
-        ? addDays(lastStart, recent.reduce(math.min))
-        : null;
-    final windowEnd = hasWindow
-        ? addDays(lastStart, recent.reduce(math.max))
-        : null;
+    final recent = cycleLengths.skip(
+      math.max(0, cycleLengths.length - windowCycles),
+    );
+    final (shortest, longest) = recent.length < 2
+        ? (0, 0)
+        : (recent.reduce(math.min), recent.reduce(math.max));
+    final hasWindow = perimenopause && shortest < longest;
+    final windowStart = hasWindow ? addDays(lastStart, shortest) : null;
+    final windowEnd = hasWindow ? addDays(lastStart, longest) : null;
     final currentCycleDay = daysBetween(lastStart, now) + 1;
     final average = cycleLengths.isEmpty
         ? null

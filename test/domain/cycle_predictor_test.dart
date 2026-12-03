@@ -546,6 +546,12 @@ void perimenopauseTests() {
     expect(p.windowStart, isNull);
   });
 
+  test('recent cycles all the same length give one date', () {
+    final p = predictFrom([40, 29, 29, 29, 29, 29, 29]);
+    expect(p.windowStart, isNull);
+    expect(p.windowEnd, isNull);
+  });
+
   test('a cycle up to a year long counts only in perimenopause', () {
     final with_ = predictFrom([28, 120, 30]);
     expect(with_.cycleCount, 3);
@@ -586,6 +592,32 @@ void perimenopauseTests() {
     );
     expect(p.method, PredictionMethod.temperatureShift);
     expect(p.windowStart, isNull);
+  });
+
+  group('windowPlace', () {
+    final p = CyclePrediction(
+      method: PredictionMethod.cycleAverage,
+      confidence: PredictionConfidence.medium,
+      windowStart: DateTime(2026, 6, 7),
+      windowEnd: DateTime(2026, 6, 21),
+    );
+    final cases = <(String, DateTime, WindowPlace)>[
+      ('the day before it opens', DateTime(2026, 6, 6), WindowPlace.ahead),
+      ('its first day', DateTime(2026, 6, 7), WindowPlace.open),
+      ('its last day', DateTime(2026, 6, 21), WindowPlace.open),
+      ('the day after it closes', DateTime(2026, 6, 22), WindowPlace.passed),
+    ];
+    for (final (name, day, want) in cases) {
+      test(name, () => expect(p.windowPlace(day), want));
+    }
+
+    test('is null without a window', () {
+      const none = CyclePrediction(
+        method: PredictionMethod.cycleAverage,
+        confidence: PredictionConfidence.medium,
+      );
+      expect(none.windowPlace(DateTime(2026, 6, 7)), isNull);
+    });
   });
 
   group('a year after the last bleeding', () {

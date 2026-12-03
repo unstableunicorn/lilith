@@ -1,4 +1,5 @@
-// How a life factor and the pause it causes are worded.
+// How a pause in predictions is worded: a life factor, or a year
+// without a period in perimenopause.
 
 import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/life_factor.dart';
@@ -15,6 +16,17 @@ String? pauseText(
   bool theirs = false,
 }) {
   if (!prediction.isOnHold) return null;
+  if (prediction.lastBleeding case final bled?) {
+    final since = formatShortDate(bled, today: today);
+    return theirs
+        ? 'It has been a year since they last had any bleeding, on $since. '
+              'That is when menopause is usually confirmed, so predictions '
+              'have stopped.'
+        : 'It has been a year since you last had any bleeding, on $since. '
+              'That is when menopause is usually confirmed, so predictions '
+              'have stopped. If you bleed again, even a little, get it '
+              'checked by a GP.';
+  }
   final who = theirs ? 'they are' : 'you are';
   // Only a pregnancy pauses predictions, so that is what a pause names.
   return switch (prediction.pausedBy) {
