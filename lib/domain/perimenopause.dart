@@ -92,8 +92,8 @@ class CycleIrregularity {
   /// when 17 or more.
   final int? spread;
 
-  /// The longest stretch without bleeding in the last six months, the one
-  /// up to today included, when 60 days or more.
+  /// The longest stretch without bleeding in the last six months, when 60
+  /// days or more; the one up to today only with the Perimenopause chip.
   final int? gap;
 
   /// With the Perimenopause chip, the stage the cycles fit.
@@ -130,8 +130,9 @@ CycleIrregularity? cycleIrregularity(
     for (var i = 1; i < bleeding.length; i++)
       if (!cycleOverlapsFactor(bleeding[i - 1], bleeding[i], factors))
         (end: bleeding[i], days: daysBetween(bleeding[i - 1], bleeding[i]) - 1),
+    // Without the chip a late period is Today's to mention, not History's.
     if (bleeding.lastOrNull case final last?
-        when !cycleOverlapsFactor(last, day, factors))
+        when perimenopause && !cycleOverlapsFactor(last, day, factors))
       (end: day, days: daysBetween(last, day)),
   ];
   int longestSince(DateTime since) =>

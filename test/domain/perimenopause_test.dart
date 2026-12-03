@@ -122,8 +122,14 @@ void main() {
       test(name, () => expect(found(periodsOf(lengths), chip: chip), want));
     }
 
-    test('the stretch up to today counts', () {
-      expect(found(periodsOf(const []), daysIn: 70), (null, 66, null));
+    test('the stretch up to today counts only with the chip', () {
+      final periods = periodsOf(const []);
+      expect(found(periods, daysIn: 70), isNull);
+      expect(found(periods, daysIn: 70, chip: true), (
+        null,
+        66,
+        TransitionStage.late,
+      ));
     });
 
     test('spotting breaks a stretch', () {
@@ -132,7 +138,7 @@ void main() {
         date: addDays(periods.single.startDate, 40),
         flow: FlowIntensity.spotting,
       );
-      expect(found(periods, logs: [spotted], daysIn: 70), isNull);
+      expect(found(periods, logs: [spotted], daysIn: 70, chip: true), isNull);
     });
 
     test('a pregnancy in force stops the stretch to today counting', () {
@@ -141,7 +147,10 @@ void main() {
         kind: LifeFactorKind.pregnant,
         start: addDays(periods.single.startDate, 20),
       );
-      expect(found(periods, factors: [pregnant], daysIn: 70), isNull);
+      expect(
+        found(periods, factors: [pregnant], daysIn: 70, chip: true),
+        isNull,
+      );
     });
   });
 
