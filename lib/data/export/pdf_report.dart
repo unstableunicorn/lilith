@@ -221,8 +221,12 @@ List<(String, String)> _summary(
           _ => 'no basis',
         }})',
       ),
+    if ((p.windowStart, p.windowEnd) case (final start?, final end?))
+      ('Next period window', '${isoDay(start)} to ${isoDay(end)}'),
     if (p.pausedBy case final factor?)
       ('Predictions', 'Paused: ${factor.kind.label.toLowerCase()}')
+    else if (p.lastBleeding case final bled?)
+      ('Predictions', 'Stopped: a year without bleeding, since ${isoDay(bled)}')
     else if (p.isOnHold)
       ('Predictions', 'Paused until the next period is logged'),
     ('Days in this export', '${rows.length}'),
