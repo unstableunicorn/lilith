@@ -1,5 +1,6 @@
 // The Today tab: the prediction, the key numbers and the two quick logs.
 
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/data/page_settings_repository.dart';
 import 'package:lilith/data/received_share_repository.dart';
@@ -74,6 +75,9 @@ abstract final class HomeKeys {
   static const Key guide = Key('home.guide');
   static const Key openGuide = Key('home.openGuide');
   static const Key dismissGuide = Key('home.dismissGuide');
+  static const Key bleedingCheck = Key('home.bleedingCheck');
+  static const Key bleedingCheckSource = Key('home.bleedingCheckSource');
+  static const Key hideBleedingCheck = Key('home.hideBleedingCheck');
 }
 
 class HomeScreen extends StatelessWidget {
@@ -160,6 +164,8 @@ class _HomeViewState extends State<_HomeView> {
         if (!vm.isLoaded)
           const BusyIndicator(key: HomeKeys.loading, label: 'Loading your data')
         else ...[
+          if (vm.bleedingCheckDay case final day?)
+            _BleedingCheckCard(vm: vm, day: day),
           if (vm.showsGuide) _GuideCard(vm: vm),
           if (vm.followsSomeone) FollowCard(now: vm.now),
           if (!vm.hasData)
@@ -576,6 +582,47 @@ class _FactCard extends StatelessWidget {
 /// Nothing logged yet: where the user is in their cycle, in one tap.
 /// Points a newcomer to Help, until they put it away (owner, 2026-11-26:
 /// "a dismissible panel on today page ... that can take you to a help page").
+/// Bleeding a year or more after the bleeding before it: see a GP, until
+/// hidden.
+class _BleedingCheckCard extends StatelessWidget {
+  const _BleedingCheckCard({required this.vm, required this.day});
+
+  final HomeViewModel vm;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: HomeKeys.bleedingCheck,
+    icon: Icons.medical_services_outlined,
+    title: 'Worth a check with a GP',
+    tone: CardTone.highlight,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(vm.bleedingCheckText(day)),
+        const SizedBox(height: Space.sm),
+        Wrap(
+          spacing: Space.sm,
+          children: [
+            ActionChip(
+              key: HomeKeys.bleedingCheckSource,
+              avatar: const Icon(Icons.open_in_new_rounded),
+              label: Text(bleedingCheckSource.name),
+              onPressed: () =>
+                  context.read<UrlOpener>()(Uri.parse(bleedingCheckSource.url)),
+            ),
+            TextButton(
+              key: HomeKeys.hideBleedingCheck,
+              onPressed: vm.hideBleedingCheck,
+              child: const Text('Hide this'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 class _GuideCard extends StatelessWidget {
   const _GuideCard({required this.vm});
 

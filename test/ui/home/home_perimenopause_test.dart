@@ -22,7 +22,11 @@ void main() {
     DateTime(2026, 5, 12),
   ];
 
-  Future<HomeViewModel> seed({bool chip = true, DateTime? lastEnd}) async {
+  Future<HomeViewModel> seed({
+    bool chip = true,
+    DateTime? lastEnd,
+    DateTime? laterStart,
+  }) async {
     repo = HealthRepository(FakePodService(), protection: DataProtection.plain);
     await repo.load();
     await repo.apply((d) {
@@ -35,6 +39,9 @@ void main() {
         next = next.withPeriod(
           PeriodEvent(startDate: s, endDate: s == starts.last ? lastEnd : null),
         );
+      }
+      if (laterStart != null) {
+        next = next.withPeriod(PeriodEvent(startDate: laterStart));
       }
       return next;
     });
@@ -101,5 +108,32 @@ void main() {
     expect(vm.prediction.method, PredictionMethod.yearWithoutPeriod);
     expect(vm.nextPeriodHeadline, isNull);
     expect(vm.howText(vm.prediction), contains(day(lastEnd)));
+  });
+
+  group('the GP note on bleeding a year on', () {
+    final bled = DateTime(2027, 7);
+
+    Future<HomeViewModel> seedBleed({bool chip = true}) {
+      today = DateTime(2027, 7, 3);
+      return seed(chip: chip, lastEnd: DateTime(2026, 5, 16), laterStart: bled);
+    }
+
+    test('with the chip, names the day', () async {
+      final vm = await seedBleed();
+      expect(vm.bleedingCheckDay, bled);
+      expect(vm.bleedingCheckText(bled), contains(day(bled)));
+    });
+
+    test('without the chip there is none', () async {
+      final vm = await seedBleed(chip: false);
+      expect(vm.bleedingCheckDay, isNull);
+    });
+
+    test('once hidden, it stays hidden, on the pod', () async {
+      final vm = await seedBleed();
+      await vm.hideBleedingCheck();
+      expect(vm.bleedingCheckDay, isNull);
+      expect(repo.data.bleedingCheckHidden, bled);
+    });
   });
 }

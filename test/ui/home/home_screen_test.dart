@@ -172,6 +172,23 @@ void main() {
         expect(urls.opened, [Uri.parse(menopauseSource.url)]);
         await expectAccessible(tester);
       });
+
+      testWidgets('bleeding a year on: a GP note with its source, to hide', (
+        tester,
+      ) async {
+        await seed(2025, lastEnd: DateTime(2025, 5, 16));
+        await health.apply(
+          (d) => d.withPeriod(PeriodEvent(startDate: DateTime(2026, 6))),
+        );
+        await pump(tester);
+        expect(find.byKey(HomeKeys.bleedingCheck), findsOneWidget);
+        await expectAccessible(tester);
+        await tester.tap(find.byKey(HomeKeys.bleedingCheckSource));
+        expect(urls.opened, [Uri.parse(bleedingCheckSource.url)]);
+        await tester.tap(find.byKey(HomeKeys.hideBleedingCheck));
+        await tester.pumpAndSettle();
+        expect(find.byKey(HomeKeys.bleedingCheck), findsNothing);
+      });
     });
 
     testWidgets('shows the fact of the day and opens Learn', (tester) async {

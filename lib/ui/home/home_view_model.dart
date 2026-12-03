@@ -15,6 +15,7 @@ import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/page_settings.dart';
+import 'package:lilith/domain/perimenopause.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/period_linker.dart';
 import 'package:lilith/domain/symptom_predictor.dart';
@@ -81,6 +82,28 @@ class HomeViewModel extends ChangeNotifier {
 
   /// Puts the set-up guide away on every device.
   Future<void> dismissGuide() => _repo.apply((d) => d.withGuideDismissed());
+
+  /// With the Perimenopause chip, the day bleeding came a year or more
+  /// after the bleeding before it, for the GP note; null when there is
+  /// none or its note was hidden.
+  DateTime? get bleedingCheckDay {
+    final data = _repo.data;
+    if (!data.profile.hasPerimenopause) return null;
+    final day = bleedingAfterYear(data.periods, data.dailyLogs, today: today);
+    return day == data.bleedingCheckHidden ? null : day;
+  }
+
+  /// Hides the GP note on every device, until bleeding after another year.
+  Future<void> hideBleedingCheck() async {
+    final day = bleedingCheckDay;
+    if (day != null) await _repo.apply((d) => d.withBleedingCheckHidden(day));
+  }
+
+  /// The GP note, naming the day.
+  String bleedingCheckText(DateTime day) =>
+      'You logged bleeding on ${formatShortDate(day, today: today)}, a year '
+      'or more after the bleeding before it. Bleeding after menopause should '
+      'be checked by a GP, even if it is only a little or only once.';
 
   CyclePrediction get prediction => predictor.forData(_repo.data, today: today);
 

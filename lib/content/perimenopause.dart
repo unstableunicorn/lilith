@@ -8,6 +8,12 @@ const Source menopauseSource = Source(
   'https://www.nhs.uk/conditions/menopause/symptoms/',
 );
 
+/// Bleeding after menopause needs a GP's check.
+const Source bleedingCheckSource = Source(
+  'NHS',
+  'https://www.nhs.uk/conditions/post-menopausal-bleeding/',
+);
+
 /// The stages of the menopausal transition (Harlow et al., 2012).
 const Source strawSource = Source(
   'STRAW+10',
