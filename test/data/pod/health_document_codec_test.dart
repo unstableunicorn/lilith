@@ -305,6 +305,37 @@ void v8Tests() {
     expect(codec.decode(codec.encode(data)).guideDismissed, isTrue);
   });
 
+  group("Today's hidden GP note", () {
+    const codec = HealthDocumentCodec();
+
+    test('round-trips at v8 without a version bump', () {
+      final data = HealthData.empty.withBleedingCheckHidden(
+        DateTime(2026, 5, 3),
+      );
+      final json = jsonDecode(codec.encode(data)) as Map<String, dynamic>;
+      expect(json['version'], 8);
+      expect(
+        codec.decode(codec.encode(data)).bleedingCheckHidden,
+        DateTime(2026, 5, 3),
+      );
+    });
+
+    test('writes no key until a note is hidden', () {
+      final json =
+          jsonDecode(codec.encode(HealthData.empty)) as Map<String, dynamic>;
+      expect(json.containsKey('bleedingCheckHidden'), isFalse);
+    });
+
+    test('an unreadable value hides nothing', () {
+      expect(
+        codec
+            .decode('{"version":8,"bleedingCheckHidden":42}')
+            .bleedingCheckHidden,
+        isNull,
+      );
+    });
+  });
+
   test('a v8 document written before the guide shows it', () {
     const codec = HealthDocumentCodec();
     expect(codec.decode('{"version":8}').guideDismissed, isFalse);

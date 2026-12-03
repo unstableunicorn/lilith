@@ -93,6 +93,22 @@ void main() {
     });
   });
 
+  group("Today's GP note on bleeding", () {
+    test('hiding it keeps the day, through later changes', () {
+      final d = HealthData.empty
+          .withBleedingCheckHidden(may1)
+          .withReading(reading(may1, 36.4));
+      expect(d.bleedingCheckHidden, may1);
+    });
+
+    test('a hidden note is a change to the data', () {
+      expect(
+        HealthData.empty.withBleedingCheckHidden(may1),
+        isNot(HealthData.empty),
+      );
+    });
+  });
+
   test('collections cannot be changed from outside', () {
     final d = HealthData.empty.withReading(reading(may1, 36.4));
     expect(d.readings.clear, throwsUnsupportedError);

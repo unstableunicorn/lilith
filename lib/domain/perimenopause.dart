@@ -22,6 +22,41 @@ DateTime? lastBleedingDay(
     if (l.flow.isBleeding) l.date,
 ].where((d) => !d.isAfter(today)).maxOrNull;
 
+/// The latest day up to [today] with bleeding that came a year or more
+/// after the bleeding before it, which the NHS says a GP should check.
+/// Null when there is none.
+DateTime? bleedingAfterYear(
+  List<PeriodEvent> periods,
+  List<DailyLog> logs, {
+  required DateTime today,
+}) {
+  final days = _bleedingDays(periods, logs, today: dateOnly(today));
+  return [
+    for (var i = 1; i < days.length; i++)
+      if (!days[i].isBefore(_yearAfter(days[i - 1]))) days[i],
+  ].lastOrNull;
+}
+
+DateTime _yearAfter(DateTime day) => DateTime(day.year + 1, day.month, day.day);
+
+/// Every day up to [today] with bleeding, oldest first: each day of each
+/// period, and each logged day with flow.
+List<DateTime> _bleedingDays(
+  List<PeriodEvent> periods,
+  List<DailyLog> logs, {
+  required DateTime today,
+}) => {
+  for (final p in periods)
+    for (
+      var d = p.startDate;
+      !d.isAfter(p.endDate ?? p.startDate);
+      d = addDays(d, 1)
+    )
+      d,
+  for (final l in logs)
+    if (l.flow.isBleeding) l.date,
+}.where((d) => !d.isAfter(today)).sorted(_byDay);
+
 /// The STRAW+10 stage of the menopausal transition the cycles fit.
 enum TransitionStage {
   /// Consecutive cycle lengths differ by 7 days or more, and do again
@@ -74,17 +109,7 @@ CycleIrregularity? cycleIrregularity(
   ];
   final spread = recent.length < 2 ? 0 : recent.max - recent.min;
 
-  final bleeding = {
-    for (final p in periods)
-      for (
-        var d = p.startDate;
-        !d.isAfter(p.endDate ?? p.startDate);
-        d = addDays(d, 1)
-      )
-        d,
-    for (final l in logs)
-      if (l.flow.isBleeding) l.date,
-  }.where((d) => !d.isAfter(day)).sorted(_byDay);
+  final bleeding = _bleedingDays(periods, logs, today: day);
   final stretches = [
     for (var i = 1; i < bleeding.length; i++)
       if (!cycleOverlapsFactor(bleeding[i - 1], bleeding[i], factors))

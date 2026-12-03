@@ -39,6 +39,7 @@ class HealthData {
     this.following,
     Set<LogGroup>? logGroups,
     this.guideDismissed = false,
+    this.bleedingCheckHidden,
   }) : logGroups = logGroups == null ? null : Set.unmodifiable(logGroups),
        readings = List.unmodifiable(readings.sortedBy((r) => r.date)),
        wearableNights = List.unmodifiable(
@@ -142,6 +143,14 @@ class HealthData {
   /// Puts the set-up guide on Today away for good.
   HealthData withGuideDismissed() => copyWith(guideDismissed: true);
 
+  /// The bleeding day whose GP note on Today was hidden; a later one
+  /// shows again. Kept in the pod document, like the guide.
+  final DateTime? bleedingCheckHidden;
+
+  /// Hides Today's GP note about the bleeding on [day].
+  HealthData withBleedingCheckHidden(DateTime day) =>
+      copyWith(bleedingCheckHidden: dateOnly(day));
+
   /// True once any cycle data has been logged.
   bool get hasData =>
       readings.isNotEmpty ||
@@ -163,9 +172,11 @@ class HealthData {
     String? following,
     Set<LogGroup>? logGroups,
     bool? guideDismissed,
+    DateTime? bleedingCheckHidden,
   }) => HealthData(
     logGroups: logGroups ?? this.logGroups,
     guideDismissed: guideDismissed ?? this.guideDismissed,
+    bleedingCheckHidden: bleedingCheckHidden ?? this.bleedingCheckHidden,
     mode: mode ?? this.mode,
     following: following ?? this.following,
     readings: readings ?? this.readings,
@@ -364,7 +375,8 @@ class HealthData {
       other.mode == mode &&
       other.following == following &&
       _groups.equals(other.logGroups, logGroups) &&
-      other.guideDismissed == guideDismissed;
+      other.guideDismissed == guideDismissed &&
+      other.bleedingCheckHidden == bleedingCheckHidden;
 
   @override
   int get hashCode => Object.hash(
@@ -381,5 +393,6 @@ class HealthData {
     following,
     _groups.hash(logGroups),
     guideDismissed,
+    bleedingCheckHidden,
   );
 }

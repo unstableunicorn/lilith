@@ -144,4 +144,57 @@ void main() {
       expect(found(periods, factors: [pregnant], daysIn: 70), isNull);
     });
   });
+
+  group('bleedingAfterYear', () {
+    DateTime d(int y, int m, int day) => DateTime(y, m, day);
+    PeriodEvent period(DateTime start) =>
+        PeriodEvent(startDate: start, endDate: addDays(start, 4));
+    DailyLog spotting(DateTime day) =>
+        DailyLog(date: day, flow: FlowIntensity.spotting);
+
+    final cases = <(String, List<PeriodEvent>, List<DailyLog>, DateTime?)>[
+      ('nothing logged', const [], const [], null),
+      (
+        'periods a month apart',
+        [period(d(2026, 4, 1)), period(d(2026, 5, 1))],
+        const [],
+        null,
+      ),
+      (
+        'a period a year after the last bleeding',
+        [period(d(2025, 1, 6)), period(d(2026, 1, 10))],
+        const [],
+        d(2026, 1, 10),
+      ),
+      (
+        'spotting a year after the last bleeding',
+        [period(d(2025, 1, 6))],
+        [spotting(d(2026, 2, 1))],
+        d(2026, 2, 1),
+      ),
+      (
+        'eleven months is not a year',
+        [period(d(2025, 3, 6)), period(d(2026, 2, 6))],
+        const [],
+        null,
+      ),
+      (
+        'spotting in between restarts the year',
+        [period(d(2025, 1, 6)), period(d(2026, 1, 10))],
+        [spotting(d(2025, 3, 1))],
+        null,
+      ),
+      (
+        'bleeding after today does not count',
+        [period(d(2025, 1, 6)), period(d(2026, 7, 1))],
+        const [],
+        null,
+      ),
+    ];
+    for (final (name, periods, logs, want) in cases) {
+      test(name, () {
+        expect(bleedingAfterYear(periods, logs, today: d(2026, 6, 1)), want);
+      });
+    }
+  });
 }
