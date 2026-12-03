@@ -110,7 +110,7 @@ void main() {
           .withLogGroup(LogGroup.discharge, shown: true);
       final json = jsonDecode(codec.encode(data)) as Map<String, dynamic>;
       expect(json['version'], 8);
-      expect(json['logGroups'], ['discharge', 'tags']);
+      expect(json['logGroups'], ['menopause', 'discharge', 'tags']);
       expect(codec.decode(codec.encode(data)).shownLogGroups, {
         LogGroup.discharge,
         LogGroup.tags,

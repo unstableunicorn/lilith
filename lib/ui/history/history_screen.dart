@@ -1,9 +1,12 @@
 // The History tab: the temperature trend, then cycles, days and readings.
 
+import 'package:lilith/content/perimenopause.dart';
+import 'package:lilith/content/symptom_advice.dart' show Source;
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/data/page_settings_repository.dart';
 import 'package:lilith/domain/cycle_statistics.dart';
 import 'package:lilith/domain/daily_log.dart';
+import 'package:lilith/domain/perimenopause.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/temperature_reading.dart';
 import 'package:lilith/ui/components/components.dart';
@@ -58,6 +61,10 @@ abstract final class HistoryKeys {
   static Key statisticFlag(StatisticFlag f) =>
       Key('history.statisticFlag.${f.name}');
   static const Key statisticsSource = Key('history.statisticsSource');
+  static const Key irregular = Key('history.irregular');
+  static const Key irregularSource = Key('history.irregularSource');
+  static const Key stage = Key('history.stage');
+  static const Key stageSource = Key('history.stageSource');
 }
 
 class HistoryScreen extends StatelessWidget {
@@ -195,6 +202,8 @@ class _HistoryView extends StatelessWidget {
               ),
             ),
           if (vm.statistics case final s?) _StatisticsCard(vm: vm, stats: s),
+          if (vm.irregularity case final i?)
+            _IrregularCard(vm: vm, irregularity: i),
           const SectionHeading('Your days'),
           _SearchAndFilters(vm: vm),
           if (vm.isFiltering && vm.matchCount == 0)
@@ -558,6 +567,47 @@ class _StatisticsCard extends StatelessWidget {
               onPressed: () =>
                   context.read<UrlOpener>()(Uri.parse(statisticsSource.url)),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why the cycles count as irregular, worth raising with a doctor, and with
+/// the Perimenopause chip the stage they fit; each with its source.
+class _IrregularCard extends StatelessWidget {
+  const _IrregularCard({required this.vm, required this.irregularity});
+
+  final HistoryViewModel vm;
+  final CycleIrregularity irregularity;
+
+  @override
+  Widget build(BuildContext context) {
+    final openUrl = context.read<UrlOpener>();
+    final stage = vm.stageText(irregularity);
+    ActionChip source(Key key, Source s) => ActionChip(
+      key: key,
+      avatar: const Icon(Icons.open_in_new_rounded),
+      label: Text(s.name),
+      onPressed: () => openUrl(Uri.parse(s.url)),
+    );
+    return AppCard(
+      key: HistoryKeys.irregular,
+      icon: Icons.timeline_rounded,
+      title: 'Irregular cycles',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.sm,
+        children: [
+          Text(vm.irregularText(irregularity)),
+          if (stage != null) Text(key: HistoryKeys.stage, stage),
+          Wrap(
+            spacing: Space.sm,
+            children: [
+              source(HistoryKeys.irregularSource, statisticsSource),
+              if (stage != null) source(HistoryKeys.stageSource, strawSource),
+            ],
+          ),
         ],
       ),
     );

@@ -39,6 +39,7 @@ class HealthData {
     this.following,
     Set<LogGroup>? logGroups,
     this.guideDismissed = false,
+    this.bleedingCheckHidden,
   }) : logGroups = logGroups == null ? null : Set.unmodifiable(logGroups),
        readings = List.unmodifiable(readings.sortedBy((r) => r.date)),
        wearableNights = List.unmodifiable(
@@ -106,18 +107,32 @@ class HealthData {
   HealthData withFollowed(String sharerWebId) =>
       copyWith(following: sharerWebId);
 
-  /// The groups the Log tab shows beyond flow, symptoms and pain: moods
-  /// only until the person chooses.
-  Set<LogGroup> get shownLogGroups => logGroups ?? LogGroup.defaults;
+  /// The groups the Log tab shows beyond flow, symptoms and pain: the
+  /// defaults until the person chooses, and the menopause signs only with
+  /// the Perimenopause chip.
+  Set<LogGroup> get shownLogGroups => {
+    for (final g in _chosenLogGroups)
+      if (g != LogGroup.menopause || profile.hasPerimenopause) g,
+  };
+
+  Set<LogGroup> get _chosenLogGroups => logGroups ?? LogGroup.defaults;
+
+  /// The groups that can be switched on or off: the menopause signs only
+  /// with the Perimenopause chip.
+  List<LogGroup> get offeredLogGroups => [
+    for (final g in LogGroup.values)
+      if (g != LogGroup.menopause || profile.hasPerimenopause) g,
+  ];
 
   /// The groups chosen; null until the person has chosen any.
   final Set<LogGroup>? logGroups;
 
-  /// Shows or hides [group] on the Log tab.
+  /// Shows or hides [group] on the Log tab. The others keep their choice,
+  /// the menopause signs too while the chip is off.
   HealthData withLogGroup(LogGroup group, {required bool shown}) => copyWith(
     logGroups: {
       for (final g in LogGroup.values)
-        if (g == group ? shown : shownLogGroups.contains(g)) g,
+        if (g == group ? shown : _chosenLogGroups.contains(g)) g,
     },
   );
 
@@ -127,6 +142,14 @@ class HealthData {
 
   /// Puts the set-up guide on Today away for good.
   HealthData withGuideDismissed() => copyWith(guideDismissed: true);
+
+  /// The bleeding day whose GP note on Today was hidden; a later one
+  /// shows again. Kept in the pod document, like the guide.
+  final DateTime? bleedingCheckHidden;
+
+  /// Hides Today's GP note about the bleeding on [day].
+  HealthData withBleedingCheckHidden(DateTime day) =>
+      copyWith(bleedingCheckHidden: dateOnly(day));
 
   /// True once any cycle data has been logged.
   bool get hasData =>
@@ -149,9 +172,11 @@ class HealthData {
     String? following,
     Set<LogGroup>? logGroups,
     bool? guideDismissed,
+    DateTime? bleedingCheckHidden,
   }) => HealthData(
     logGroups: logGroups ?? this.logGroups,
     guideDismissed: guideDismissed ?? this.guideDismissed,
+    bleedingCheckHidden: bleedingCheckHidden ?? this.bleedingCheckHidden,
     mode: mode ?? this.mode,
     following: following ?? this.following,
     readings: readings ?? this.readings,
@@ -350,7 +375,8 @@ class HealthData {
       other.mode == mode &&
       other.following == following &&
       _groups.equals(other.logGroups, logGroups) &&
-      other.guideDismissed == guideDismissed;
+      other.guideDismissed == guideDismissed &&
+      other.bleedingCheckHidden == bleedingCheckHidden;
 
   @override
   int get hashCode => Object.hash(
@@ -367,5 +393,6 @@ class HealthData {
     following,
     _groups.hash(logGroups),
     guideDismissed,
+    bleedingCheckHidden,
   );
 }

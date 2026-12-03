@@ -121,6 +121,38 @@ void main() {
     expect(notifications.cancelled, containsAll(periodReminderIds));
   });
 
+  group('with the Perimenopause chip', () {
+    final chip = HealthProfile(
+      conditions: const {ReproductiveCondition.perimenopause},
+    );
+
+    test('around the window, with no daily check-in', () async {
+      // Cycles of 27, 29 and 28 days: the window is 31 May to 2 Jun.
+      await start(withHistory().withProfile(chip));
+      expect(scheduledTimes(), [
+        DateTime(2026, 5, 29, 7),
+        DateTime(2026, 5, 31, 7),
+        DateTime(2026, 6, 3, 7),
+      ]);
+      expect(notifications.daily, isEmpty);
+    });
+
+    test('nothing a year after the last bleeding', () async {
+      var data = HealthData.empty.withProfile(chip);
+      for (final m in [3, 4, 5]) {
+        data = data.withPeriod(
+          PeriodEvent(
+            startDate: DateTime(2025, m),
+            endDate: DateTime(2025, m, 5),
+          ),
+        );
+      }
+      await start(data);
+      expect(notifications.scheduled, isEmpty);
+      expect(notifications.daily, isEmpty);
+    });
+  });
+
   test('nothing without a period logged', () async {
     await start(HealthData.empty);
     expect(notifications.scheduled, isEmpty);

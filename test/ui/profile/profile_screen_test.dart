@@ -80,6 +80,23 @@ void main() {
     await expectAccessible(tester);
   });
 
+  testWidgets('ticking Perimenopause says what it turns on, until untick', (
+    tester,
+  ) async {
+    await pump(tester);
+    final chip = find.byKey(
+      ProfileKeys.condition(ReproductiveCondition.perimenopause),
+    );
+    expect(find.byKey(ProfileKeys.perimenopauseHint), findsNothing);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ProfileKeys.perimenopauseHint), findsOneWidget);
+    await expectAccessible(tester);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ProfileKeys.perimenopauseHint), findsNothing);
+  });
+
   testWidgets('choices and notes save together', (tester) async {
     await pump(tester);
     await tester.tap(

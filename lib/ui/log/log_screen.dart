@@ -25,6 +25,7 @@ abstract final class LogKeys {
   static const Key dismissError = Key('log.dismissError');
   static const Key periodHint = Key('log.periodHint');
   static Key flow(FlowIntensity f) => Key('log.flow.${f.name}');
+  static const Key bleedingCheck = Key('log.bleedingCheck');
   static Key symptom(Symptom s) => Key('log.symptom.${s.name}');
   static const Key note = Key('log.note');
   static const Key dose = Key('log.dose');
@@ -35,6 +36,7 @@ abstract final class LogKeys {
   /// A group's heading, there only while the group shows.
   static Key group(LogGroup g) => Key('log.group.${g.name}');
   static Key mood(Mood m) => Key('log.mood.${m.name}');
+  static Key menopause(MenopauseSign m) => Key('log.menopause.${m.name}');
   static Key tag(String t) => Key('log.tag.$t');
   static const Key tagField = Key('log.tagField');
   static const Key addTag = Key('log.addTag');
@@ -129,6 +131,19 @@ class _LogViewState extends State<_LogView> {
               ),
           ],
         ),
+        if (vm.bleedingNeedsCheck)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.sm),
+            child: Text(
+              key: LogKeys.bleedingCheck,
+              'This comes a year or more after your last bleeding. Bleeding '
+              'after menopause should be checked by a GP, even if it is '
+              'only a little.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(top: Space.sm),
           child: Text(
@@ -193,6 +208,15 @@ class _LogViewState extends State<_LogView> {
             keyFor: LogKeys.mood,
             chosen: vm.signs.moods,
             onToggle: vm.toggleMood,
+          ),
+        if (vm.shows(LogGroup.menopause))
+          _Many<MenopauseSign>(
+            group: LogGroup.menopause,
+            values: MenopauseSign.values,
+            label: (m) => m.label,
+            keyFor: LogKeys.menopause,
+            chosen: vm.signs.menopause,
+            onToggle: vm.toggleMenopause,
           ),
         if (vm.shows(LogGroup.sleep))
           _One<SleepQuality>(

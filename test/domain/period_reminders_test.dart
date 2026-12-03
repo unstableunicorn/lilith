@@ -82,6 +82,34 @@ void main() {
     expect(plan.once.last.actions, [ReminderAction.log]);
   });
 
+  group('a perimenopause window, 10 to 25 Jun', () {
+    final window = (start: DateTime(2026, 6, 10), end: DateTime(2026, 6, 25));
+
+    test('before: N days before it opens, and the day it opens', () {
+      final plan = periodRemindersFor(
+        predictedStart: p,
+        spread: 2,
+        setting: both.copyWith(whenLate: false, daysBefore: 3),
+        now: early,
+        window: window,
+      );
+      expect(onceTimes(plan), [at(7), at(10)]);
+    });
+
+    test('late: once, the day after it closes, with no check-in', () {
+      final plan = periodRemindersFor(
+        predictedStart: p,
+        spread: 2,
+        setting: both.copyWith(beforePeriod: false),
+        now: early,
+        window: window,
+      );
+      expect(onceTimes(plan), [at(26)]);
+      expect(plan.once.single.actions, [ReminderAction.log]);
+      expect(plan.checkIn, isNull);
+    });
+  });
+
   test('every reminder has its own id in the period range', () {
     final plan = periodRemindersFor(
       predictedStart: p,

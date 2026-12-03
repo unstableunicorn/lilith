@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/data_protection.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/ui/home/home_view_model.dart';
 import 'package:lilith/ui/profile/profile_view_model.dart';

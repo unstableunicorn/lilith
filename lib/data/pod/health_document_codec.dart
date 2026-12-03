@@ -202,6 +202,7 @@ class HealthDocumentCodec {
       'logGroupsOffered': [for (final g in LogGroup.values) g.name],
     },
     if (data.guideDismissed) 'guideDismissed': true,
+    'bleedingCheckHidden': ?data.bleedingCheckHidden?.toIso8601String(),
   };
 
   /// Reads any supported version; blank content is an empty document.
@@ -251,6 +252,10 @@ class HealthDocumentCodec {
           offered: doc['logGroupsOffered'],
         ),
         guideDismissed: doc['guideDismissed'] == true,
+        bleedingCheckHidden: switch (doc['bleedingCheckHidden']) {
+          final String iso => DateTime.tryParse(iso),
+          _ => null,
+        },
       );
       return onceFactors.isEmpty
           ? data

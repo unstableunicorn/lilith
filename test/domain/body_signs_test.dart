@@ -114,9 +114,71 @@ void main() {
     });
   });
 
+  group('menopause signs', () {
+    final flushes = BodySigns(
+      menopause: const {MenopauseSign.hotFlushes, MenopauseSign.brainFog},
+    );
+
+    test('are something recorded', () {
+      expect(flushes.isEmpty, isFalse);
+    });
+
+    test('count in equality', () {
+      expect(flushes, isNot(BodySigns()));
+      expect(
+        flushes,
+        BodySigns(
+          menopause: const {MenopauseSign.brainFog, MenopauseSign.hotFlushes},
+        ),
+      );
+    });
+
+    test('round-trip through JSON under their own name', () {
+      final json = jsonDecode(jsonEncode(flushes.toJson()));
+      expect(json, {
+        'menopause': ['hotFlushes', 'brainFog'],
+      });
+      expect(BodySigns.fromJson(json), flushes);
+    });
+
+    test('copyWith replaces them and keeps the rest', () {
+      final next = full.copyWith(menopause: const {MenopauseSign.nightSweats});
+      expect(next.menopause, {MenopauseSign.nightSweats});
+      expect(next.moods, full.moods);
+      expect(full.copyWith(sleep: SleepQuality.good).menopause, isEmpty);
+    });
+
+    test('are shared', () {
+      expect(flushes.shared, flushes);
+    });
+
+    test('come after moods in the summary, as on the Log tab', () {
+      final signs = BodySigns(
+        moods: const {Mood.low},
+        menopause: const {MenopauseSign.nightSweats},
+        sleep: SleepQuality.poor,
+      );
+      expect(signs.summaryParts, ['low', 'night sweats', 'sleep poor']);
+    });
+  });
+
   group('LogGroup', () {
-    test('moods and tags show until the person chooses', () {
-      expect(LogGroup.defaults, {LogGroup.moods, LogGroup.tags});
+    test('moods, menopause signs and tags show until the person chooses', () {
+      expect(LogGroup.defaults, {
+        LogGroup.moods,
+        LogGroup.menopause,
+        LogGroup.tags,
+      });
+    });
+
+    test('a choice made before menopause signs existed shows them', () {
+      expect(
+        LogGroup.chosen(
+          ['sleep'],
+          offered: ['moods', 'sleep', 'digestion', 'tags'],
+        ),
+        {LogGroup.menopause, LogGroup.sleep},
+      );
     });
 
     test('reads its names, skipping unknown ones', () {

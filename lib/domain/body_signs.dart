@@ -73,9 +73,25 @@ enum PregnancyTest {
   final String label;
 }
 
+/// A sign of perimenopause tagged on a day, from the NHS's list.
+enum MenopauseSign {
+  hotFlushes('Hot flushes'),
+  nightSweats('Night sweats'),
+  brainFog('Brain fog'),
+  jointAches('Joint or muscle aches'),
+  vaginalDryness('Vaginal dryness'),
+  lowSexDrive('Low sex drive'),
+  palpitations('Palpitations'),
+  bladderChanges('Bladder changes');
+
+  MenopauseSign(this.label);
+  final String label;
+}
+
 /// A group of the Log tab that can be shown or hidden.
 enum LogGroup {
   moods('Moods'),
+  menopause('Menopause signs'),
   sleep('Sleep quality'),
   digestion('Digestion'),
   skin('Skin'),
@@ -86,9 +102,10 @@ enum LogGroup {
   LogGroup(this.label);
   final String label;
 
-  /// The groups shown until the person chooses: moods and their own tags,
-  /// so Log stays short.
-  static const Set<LogGroup> defaults = {moods, tags};
+  /// The groups shown until the person chooses: moods, their own tags, and
+  /// the menopause signs, which show only with the Perimenopause chip, so
+  /// Log stays short.
+  static const Set<LogGroup> defaults = {moods, menopause, tags};
 
   /// The groups written as [names]; null when [names] is not a list, and
   /// unknown names are skipped.
@@ -134,6 +151,7 @@ Set<T> _known<T extends Enum>(List<T> values, Object? names) => {
 };
 
 const _moods = SetEquality<Mood>();
+const _menopause = SetEquality<MenopauseSign>();
 const _digestion = SetEquality<Digestion>();
 const _skin = SetEquality<SkinSign>();
 const _tags = ListEquality<String>();
@@ -148,15 +166,18 @@ class BodySigns {
     this.discharge,
     this.pregnancyTest,
     List<String> tags = const [],
+    Set<MenopauseSign> menopause = const {},
   }) : tags = cleanTags(tags),
        moods = Set.unmodifiable(moods),
        digestion = Set.unmodifiable(digestion),
-       skin = Set.unmodifiable(skin);
+       skin = Set.unmodifiable(skin),
+       menopause = Set.unmodifiable(menopause);
 
   /// Reads what was stored; anything unknown or missing is skipped.
   factory BodySigns.fromJson(Object? json) => json is Map
       ? BodySigns(
           moods: _known(Mood.values, json['moods']),
+          menopause: _known(MenopauseSign.values, json['menopause']),
           sleep: _one(SleepQuality.values, json['sleep']),
           digestion: _known(Digestion.values, json['digestion']),
           skin: _known(SkinSign.values, json['skin']),
@@ -172,6 +193,7 @@ class BodySigns {
   static final BodySigns none = BodySigns();
 
   final Set<Mood> moods;
+  final Set<MenopauseSign> menopause;
   final SleepQuality? sleep;
   final Set<Digestion> digestion;
   final Set<SkinSign> skin;
@@ -185,6 +207,7 @@ class BodySigns {
   /// True when nothing is recorded.
   bool get isEmpty =>
       moods.isEmpty &&
+      menopause.isEmpty &&
       sleep == null &&
       digestion.isEmpty &&
       skin.isEmpty &&
@@ -209,6 +232,7 @@ class BodySigns {
     PregnancyTest? pregnancyTest,
     bool clearPregnancyTest = false,
     List<String>? tags,
+    Set<MenopauseSign>? menopause,
   }) => BodySigns(
     moods: moods ?? this.moods,
     sleep: clearSleep ? null : (sleep ?? this.sleep),
@@ -219,13 +243,16 @@ class BodySigns {
         ? null
         : (pregnancyTest ?? this.pregnancyTest),
     tags: tags ?? this.tags,
+    menopause: menopause ?? this.menopause,
   );
 
   /// What is recorded, in words, in the order of the Log tab: "happy,
-  /// calm", "sleep poor", "discharge egg-white", "pregnancy test negative",
-  /// then the tags as written.
+  /// calm", "hot flushes", "sleep poor", "discharge egg-white", "pregnancy
+  /// test negative", then the tags as written.
   List<String> get summaryParts => [
     for (final m in Mood.values.where(moods.contains)) m.label.toLowerCase(),
+    for (final m in MenopauseSign.values.where(menopause.contains))
+      m.label.toLowerCase(),
     if (sleep case final s?) 'sleep ${s.label.toLowerCase()}',
     for (final d in Digestion.values.where(digestion.contains))
       d.label.toLowerCase(),
@@ -238,6 +265,10 @@ class BodySigns {
 
   Map<String, dynamic> toJson() => {
     if (moods.isNotEmpty) 'moods': [for (final m in moods) m.name],
+    if (menopause.isNotEmpty)
+      'menopause': [
+        for (final m in MenopauseSign.values.where(menopause.contains)) m.name,
+      ],
     'sleep': ?sleep?.name,
     if (digestion.isNotEmpty) 'digestion': [for (final d in digestion) d.name],
     if (skin.isNotEmpty) 'skin': [for (final s in skin) s.name],
@@ -250,6 +281,7 @@ class BodySigns {
   bool operator ==(Object other) =>
       other is BodySigns &&
       _moods.equals(other.moods, moods) &&
+      _menopause.equals(other.menopause, menopause) &&
       other.sleep == sleep &&
       _digestion.equals(other.digestion, digestion) &&
       _skin.equals(other.skin, skin) &&
@@ -260,6 +292,7 @@ class BodySigns {
   @override
   int get hashCode => Object.hash(
     _moods.hash(moods),
+    _menopause.hash(menopause),
     sleep,
     _digestion.hash(digestion),
     _skin.hash(skin),

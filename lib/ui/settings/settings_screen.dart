@@ -120,7 +120,7 @@ class SettingsScreen extends StatelessWidget {
                     'there. Turn on what else you want to log; it follows '
                     'you to every device.',
                   ),
-                  for (final g in LogGroup.values)
+                  for (final g in health.data.offeredLogGroups)
                     SwitchListTile(
                       key: SettingsKeys.logGroup(g),
                       contentPadding: EdgeInsets.zero,

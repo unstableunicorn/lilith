@@ -236,6 +236,11 @@ class HealthProfile {
       contraception?.isHormonal == true ||
       treatments.contains(FertilityTreatment.contraceptive);
 
+  /// Whether the Perimenopause condition is ticked, which widens the
+  /// prediction to a window and offers the menopause signs.
+  bool get hasPerimenopause =>
+      conditions.contains(ReproductiveCondition.perimenopause);
+
   /// True when there is nothing worth storing.
   bool get isEmpty =>
       conditions.isEmpty &&

@@ -285,6 +285,15 @@ void main() {
       );
       expect(merged.guideDismissed, isTrue);
     });
+
+    test("Today's GP note hidden on one device stays hidden", () {
+      final merged = merge(
+        did((d) => d.withDailyLog(log(day2)), at: later),
+        did((d) => d.withBleedingCheckHidden(day2), at: earlier),
+      );
+      expect(merged.bleedingCheckHidden, day2);
+      expect(merged.dailyLogs, hasLength(2));
+    });
   });
 
   group('the times kept with the result', () {

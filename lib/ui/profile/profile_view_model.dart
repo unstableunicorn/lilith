@@ -106,6 +106,11 @@ class ProfileViewModel extends ChangeNotifier {
   bool _saving = false;
 
   Set<ReproductiveCondition> get conditions => _draft.conditions;
+
+  /// Whether to say what the Perimenopause chip turns on: while it is
+  /// ticked, saved or not.
+  bool get explainsPerimenopause =>
+      conditions.contains(ReproductiveCondition.perimenopause);
   Set<FertilityTreatment> get treatments => _draft.treatments;
   String get notes => _draft.notes;
   bool get isSaving => _saving;

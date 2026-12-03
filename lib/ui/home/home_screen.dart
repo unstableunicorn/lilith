@@ -1,5 +1,6 @@
 // The Today tab: the prediction, the key numbers and the two quick logs.
 
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/data/page_settings_repository.dart';
 import 'package:lilith/data/received_share_repository.dart';
@@ -8,7 +9,6 @@ import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/page_settings.dart';
 import 'package:lilith/ui/components/components.dart';
 import 'package:lilith/ui/core/data_route.dart';
-import 'package:lilith/ui/core/dates.dart';
 import 'package:lilith/ui/core/repository_errors.dart';
 import 'package:lilith/ui/core/url_opener.dart';
 import 'package:lilith/ui/follow/follow_card.dart';
@@ -37,7 +37,9 @@ abstract final class HomeKeys {
   static const Key midPeriod = Key('home.midPeriod');
   static const Key notBleeding = Key('home.notBleeding');
   static const Key prediction = Key('home.prediction');
+  static const Key window = Key('home.window');
   static const Key paused = Key('home.paused');
+  static const Key pauseSource = Key('home.pauseSource');
   static const Key estimateNote = Key('home.estimateNote');
   static const Key fertileWindow = Key('home.fertileWindow');
   static const Key disclaimerConceive = Key('home.disclaimerConceive');
@@ -73,6 +75,9 @@ abstract final class HomeKeys {
   static const Key guide = Key('home.guide');
   static const Key openGuide = Key('home.openGuide');
   static const Key dismissGuide = Key('home.dismissGuide');
+  static const Key bleedingCheck = Key('home.bleedingCheck');
+  static const Key bleedingCheckSource = Key('home.bleedingCheckSource');
+  static const Key hideBleedingCheck = Key('home.hideBleedingCheck');
 }
 
 class HomeScreen extends StatelessWidget {
@@ -159,6 +164,8 @@ class _HomeViewState extends State<_HomeView> {
         if (!vm.isLoaded)
           const BusyIndicator(key: HomeKeys.loading, label: 'Loading your data')
         else ...[
+          if (vm.bleedingCheckDay case final day?)
+            _BleedingCheckCard(vm: vm, day: day),
           if (vm.showsGuide) _GuideCard(vm: vm),
           if (vm.followsSomeone) FollowCard(now: vm.now),
           if (!vm.hasData)
@@ -338,7 +345,6 @@ class _PredictionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = vm.prediction;
-    final days = vm.daysUntilNextPeriod;
     return AppCard(
       key: HomeKeys.prediction,
       icon: Icons.favorite_rounded,
@@ -346,10 +352,12 @@ class _PredictionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (days != null && p.predictedNextPeriod != null) ...[
+          if (vm.nextPeriodHeadline case final headline?) ...[
             Text(
-              key: HomeKeys.daysUntil,
-              _daysText(days, p.predictedNextPeriod!),
+              key: vm.windowPlace == null
+                  ? HomeKeys.daysUntil
+                  : HomeKeys.window,
+              headline,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: Space.sm),
@@ -359,6 +367,17 @@ class _PredictionCard extends StatelessWidget {
             const SizedBox(height: Space.sm),
           ],
           Text(key: p.isOnHold ? HomeKeys.paused : null, vm.howText(p)),
+          if (vm.pauseSource case final source?)
+            Align(
+              alignment: Alignment.centerRight,
+              child: ActionChip(
+                key: HomeKeys.pauseSource,
+                avatar: const Icon(Icons.open_in_new_rounded),
+                label: Text(source.name),
+                onPressed: () =>
+                    context.read<UrlOpener>()(Uri.parse(source.url)),
+              ),
+            ),
           if (p.estimatedOvulation != null)
             Padding(
               padding: const EdgeInsets.only(top: Space.sm),
@@ -372,15 +391,6 @@ class _PredictionCard extends StatelessWidget {
       ),
     );
   }
-
-  String _daysText(int days, DateTime date) => switch (days) {
-    0 => 'Your period is expected today',
-    1 => 'Your period is expected tomorrow',
-    < 0 => 'Your period was expected ${-days} days ago, on ${_date(date)}',
-    _ => 'Next period in $days days, around ${_date(date)}',
-  };
-
-  String _date(DateTime d) => formatShortDate(d, today: vm.today);
 }
 
 /// A new period start, or during a period: its day, log today, or end it.
@@ -572,6 +582,47 @@ class _FactCard extends StatelessWidget {
 /// Nothing logged yet: where the user is in their cycle, in one tap.
 /// Points a newcomer to Help, until they put it away (owner, 2026-11-26:
 /// "a dismissible panel on today page ... that can take you to a help page").
+/// Bleeding a year or more after the bleeding before it: see a GP, until
+/// hidden.
+class _BleedingCheckCard extends StatelessWidget {
+  const _BleedingCheckCard({required this.vm, required this.day});
+
+  final HomeViewModel vm;
+  final DateTime day;
+
+  @override
+  Widget build(BuildContext context) => AppCard(
+    key: HomeKeys.bleedingCheck,
+    icon: Icons.medical_services_outlined,
+    title: 'Worth a check with a GP',
+    tone: CardTone.highlight,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(vm.bleedingCheckText(day)),
+        const SizedBox(height: Space.sm),
+        Wrap(
+          spacing: Space.sm,
+          children: [
+            ActionChip(
+              key: HomeKeys.bleedingCheckSource,
+              avatar: const Icon(Icons.open_in_new_rounded),
+              label: Text(bleedingCheckSource.name),
+              onPressed: () =>
+                  context.read<UrlOpener>()(Uri.parse(bleedingCheckSource.url)),
+            ),
+            TextButton(
+              key: HomeKeys.hideBleedingCheck,
+              onPressed: vm.hideBleedingCheck,
+              child: const Text('Hide this'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 class _GuideCard extends StatelessWidget {
   const _GuideCard({required this.vm});
 

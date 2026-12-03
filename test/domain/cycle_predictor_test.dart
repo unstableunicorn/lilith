@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
+import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/temperature_reading.dart';
 import 'package:lilith/domain/wearable_night.dart';
@@ -22,6 +23,7 @@ void main() {
   profileEffectTests();
   usualCycleLengthTests();
   periodSpanPredictorTests();
+  perimenopauseTests();
   const predictor = CyclePredictor();
 
   test('no periods logged: insufficient data', () {
@@ -483,5 +485,174 @@ void wearableNightTests() {
       today: june(18),
     );
     expect(p.shiftSeries, TemperatureSeries.none);
+  });
+}
+
+/// Period starts from [first], each [lengths] days after the one before.
+List<PeriodEvent> cyclesOf(DateTime first, List<int> lengths) {
+  var start = first;
+  final periods = [PeriodEvent(startDate: start)];
+  for (final days in lengths) {
+    start = DateTime(start.year, start.month, start.day + days);
+    periods.add(PeriodEvent(startDate: start));
+  }
+  return periods;
+}
+
+void perimenopauseTests() {
+  const predictor = CyclePredictor();
+  final first = DateTime(2025, 1, 6);
+
+  CyclePrediction predictFrom(
+    List<int> lengths, {
+    int daysIn = 10,
+    bool perimenopause = true,
+    PredictionConfidence? maxConfidence,
+    DateTime? lastBleeding,
+    DateTime? today,
+  }) {
+    final periods = cyclesOf(first, lengths);
+    final last = periods.last.startDate;
+    return predictor.predict(
+      readings: const [],
+      periods: periods,
+      today: today ?? addDays(last, daysIn),
+      maxConfidence: maxConfidence,
+      perimenopause: perimenopause,
+      lastBleeding: lastBleeding,
+    );
+  }
+
+  DateTime after(CyclePrediction p, int days) =>
+      addDays(p.lastPeriodStart!, days);
+
+  test('the window runs from the shortest to the longest of the last six '
+      'cycles', () {
+    final p = predictFrom([40, 24, 30, 35, 26, 41, 28]);
+    expect(p.method, PredictionMethod.cycleAverage);
+    expect(p.windowStart, after(p, 24));
+    expect(p.windowEnd, after(p, 41));
+  });
+
+  test('without perimenopause there is no window', () {
+    final p = predictFrom([40, 24, 30], perimenopause: false);
+    expect(p.windowStart, isNull);
+    expect(p.windowEnd, isNull);
+  });
+
+  test('one date until two cycles are logged', () {
+    final p = predictFrom([31]);
+    expect(p.predictedNextPeriod, after(p, 31));
+    expect(p.windowStart, isNull);
+  });
+
+  test('recent cycles all the same length give one date', () {
+    final p = predictFrom([40, 29, 29, 29, 29, 29, 29]);
+    expect(p.windowStart, isNull);
+    expect(p.windowEnd, isNull);
+  });
+
+  test('a cycle up to a year long counts only in perimenopause', () {
+    final with_ = predictFrom([28, 120, 30]);
+    expect(with_.cycleCount, 3);
+    expect(with_.windowEnd, after(with_, 120));
+    final without = predictFrom([28, 120, 30], perimenopause: false);
+    expect(without.cycleCount, 2);
+  });
+
+  test('a cycle over a year does not count even in perimenopause', () {
+    expect(predictFrom([28, 400, 30]).cycleCount, 2);
+  });
+
+  test('a confidence cap keeps the window', () {
+    final p = predictFrom([
+      26,
+      33,
+      29,
+    ], maxConfidence: PredictionConfidence.low);
+    expect(p.confidence, PredictionConfidence.low);
+    expect(p.windowStart, after(p, 26));
+    expect(p.windowEnd, after(p, 33));
+  });
+
+  test('after a temperature shift the shift gives one date', () {
+    final periods = cyclesOf(first, [26, 33, 29]);
+    final last = periods.last.startDate;
+    final p = predictor.predict(
+      readings: [
+        for (var d = 1; d <= 18; d++)
+          TemperatureReading(
+            date: DateTime(last.year, last.month, last.day + d),
+            celsius: d < 12 ? 36.4 : 36.8,
+          ),
+      ],
+      periods: periods,
+      today: DateTime(last.year, last.month, last.day + 18),
+      perimenopause: true,
+    );
+    expect(p.method, PredictionMethod.temperatureShift);
+    expect(p.windowStart, isNull);
+  });
+
+  group('windowPlace', () {
+    final p = CyclePrediction(
+      method: PredictionMethod.cycleAverage,
+      confidence: PredictionConfidence.medium,
+      windowStart: DateTime(2026, 6, 7),
+      windowEnd: DateTime(2026, 6, 21),
+    );
+    final cases = <(String, DateTime, WindowPlace)>[
+      ('the day before it opens', DateTime(2026, 6, 6), WindowPlace.ahead),
+      ('its first day', DateTime(2026, 6, 7), WindowPlace.open),
+      ('its last day', DateTime(2026, 6, 21), WindowPlace.open),
+      ('the day after it closes', DateTime(2026, 6, 22), WindowPlace.passed),
+    ];
+    for (final (name, day, want) in cases) {
+      test(name, () => expect(p.windowPlace(day), want));
+    }
+
+    test('is null without a window', () {
+      const none = CyclePrediction(
+        method: PredictionMethod.cycleAverage,
+        confidence: PredictionConfidence.medium,
+      );
+      expect(none.windowPlace(DateTime(2026, 6, 7)), isNull);
+    });
+  });
+
+  group('a year after the last bleeding', () {
+    final lengths = [30, 45, 70];
+    final lastStart = cyclesOf(first, lengths).last.startDate;
+    final bled = DateTime(lastStart.year, lastStart.month, lastStart.day + 4);
+    final yearOn = DateTime(bled.year + 1, bled.month, bled.day);
+
+    test('nothing is predicted, and it says since when', () {
+      final p = predictFrom(lengths, lastBleeding: bled, today: yearOn);
+      expect(p.method, PredictionMethod.yearWithoutPeriod);
+      expect(p.isOnHold, isTrue);
+      expect(p.lastBleeding, bled);
+      expect(p.predictedNextPeriod, isNull);
+      expect(p.windowStart, isNull);
+    });
+
+    test('the day before, the window still shows', () {
+      final p = predictFrom(
+        lengths,
+        lastBleeding: bled,
+        today: addDays(yearOn, -1),
+      );
+      expect(p.method, PredictionMethod.cycleAverage);
+      expect(p.windowStart, isNotNull);
+    });
+
+    test('without perimenopause it is not special', () {
+      final p = predictFrom(
+        lengths,
+        lastBleeding: bled,
+        today: yearOn,
+        perimenopause: false,
+      );
+      expect(p.method, PredictionMethod.cycleAverage);
+    });
   });
 }

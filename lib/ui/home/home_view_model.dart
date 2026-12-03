@@ -1,16 +1,21 @@
 // What the home screen decides: the prediction for today, what was logged,
 // and the two quick actions, a period start and a temperature.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/content/period_facts.dart';
+import 'package:lilith/content/symptom_advice.dart' show Source;
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/domain/cycle_phase.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
-import 'package:lilith/domain/health_profile.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/page_settings.dart';
+import 'package:lilith/domain/perimenopause.dart';
 import 'package:lilith/domain/period_event.dart';
 import 'package:lilith/domain/period_linker.dart';
 import 'package:lilith/domain/symptom_predictor.dart';
@@ -78,16 +83,63 @@ class HomeViewModel extends ChangeNotifier {
   /// Puts the set-up guide away on every device.
   Future<void> dismissGuide() => _repo.apply((d) => d.withGuideDismissed());
 
-  CyclePrediction get prediction => predictor.predict(
-    readings: _repo.data.readings,
-    periods: _repo.data.periods,
-    today: today,
-    nights: _repo.data.wearableNights,
-    usualCycleLength: _repo.data.profile.usualCycleLength,
-    suppressShift: _repo.data.profile.usesHormonalContraception,
-    maxConfidence: confidenceCapFor(_repo.data.profile.regularity),
-    factors: _repo.data.profile.lifeFactors,
-  );
+  /// With the Perimenopause chip, the day bleeding came a year or more
+  /// after the bleeding before it, for the GP note; null when there is
+  /// none or its note was hidden.
+  DateTime? get bleedingCheckDay {
+    final data = _repo.data;
+    if (!data.profile.hasPerimenopause) return null;
+    final day = bleedingAfterYear(data.periods, data.dailyLogs, today: today);
+    return day == data.bleedingCheckHidden ? null : day;
+  }
+
+  /// Hides the GP note on every device, until bleeding after another year.
+  Future<void> hideBleedingCheck() async {
+    final day = bleedingCheckDay;
+    if (day != null) await _repo.apply((d) => d.withBleedingCheckHidden(day));
+  }
+
+  /// The GP note, naming the day.
+  String bleedingCheckText(DateTime day) =>
+      'You logged bleeding on ${formatShortDate(day, today: today)}, a year '
+      'or more after the bleeding before it. Bleeding after menopause should '
+      'be checked by a GP, even if it is only a little or only once.';
+
+  CyclePrediction get prediction => predictor.forData(_repo.data, today: today);
+
+  /// Where today falls against the perimenopause window; null without one.
+  WindowPlace? get windowPlace => prediction.windowPlace(today);
+
+  /// Where the reason for a pause comes from, when it has a source.
+  Source? get pauseSource =>
+      prediction.method == PredictionMethod.yearWithoutPeriod
+      ? menopauseSource
+      : null;
+
+  /// The next period in words: the window in perimenopause, else the
+  /// days to the predicted start. Null when nothing is predicted.
+  String? get nextPeriodHeadline {
+    final p = prediction;
+    String day(DateTime d) => formatShortDate(d, today: today);
+    if ((p.windowStart, p.windowEnd) case (final start?, final end?)) {
+      final range = '${day(start)} and ${day(end)}';
+      return switch (p.windowPlace(today)!) {
+        WindowPlace.ahead => 'Next period between $range',
+        WindowPlace.open => 'Your period could start any day, by ${day(end)}',
+        WindowPlace.passed =>
+          'Your period is later than your usual window, between $range',
+      };
+    }
+    final next = p.predictedNextPeriod;
+    if (next == null) return null;
+    final days = daysBetween(today, next);
+    return switch (days) {
+      0 => 'Your period is expected today',
+      1 => 'Your period is expected tomorrow',
+      < 0 => 'Your period was expected ${-days} days ago, on ${day(next)}',
+      _ => 'Next period in $days days, around ${day(next)}',
+    };
+  }
 
   static String _riseText(CyclePrediction p) =>
       p.shiftSeries == TemperatureSeries.wearable
@@ -106,13 +158,19 @@ class HomeViewModel extends ChangeNotifier {
     PredictionMethod.cycleAverage when p.cycleCount == 0 =>
       'Only one period logged, so this assumes a typical '
           '${CyclePredictor.defaultCycleLength}-day cycle.',
+    PredictionMethod.cycleAverage when p.windowStart != null =>
+      'Perimenopause makes cycles vary, so this is the range of your last '
+          '${math.min(p.cycleCount, CyclePredictor.windowCycles)} cycles: '
+          '${daysBetween(p.lastPeriodStart!, p.windowStart!)} to '
+          '${daysBetween(p.lastPeriodStart!, p.windowEnd!)} days.',
     PredictionMethod.cycleAverage =>
       'Based on your average cycle of '
           '${p.averageCycleLength!.toStringAsFixed(1)} days over '
           '${p.cycleCount} recorded ${p.cycleCount == 1 ? 'cycle' : 'cycles'}.',
     PredictionMethod.insufficientData => 'Not enough data yet.',
     PredictionMethod.paused ||
-    PredictionMethod.awaitingPeriod => pauseText(p, today: today)!,
+    PredictionMethod.awaitingPeriod ||
+    PredictionMethod.yearWithoutPeriod => pauseText(p, today: today)!,
   }.withSuppressionNote(p);
 
   /// Today's cycle day and phase.
@@ -291,14 +349,6 @@ class HomeViewModel extends ChangeNotifier {
     super.dispose();
   }
 }
-
-/// Irregular cycles cap how sure a prediction may claim to be.
-PredictionConfidence? confidenceCapFor(CycleRegularity? regularity) =>
-    switch (regularity) {
-      CycleRegularity.irregular => PredictionConfidence.low,
-      CycleRegularity.somewhatIrregular => PredictionConfidence.medium,
-      CycleRegularity.regular || null => null,
-    };
 
 extension on String {
   String withSuppressionNote(CyclePrediction p) => p.shiftSuppressed

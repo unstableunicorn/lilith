@@ -9,6 +9,7 @@ import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/fertile_window.dart';
 import 'package:lilith/domain/health_data.dart';
+import 'package:lilith/domain/health_prediction.dart';
 import 'package:lilith/domain/share.dart';
 import 'package:lilith/domain/shared_phases.dart';
 import 'package:lilith/domain/symptom_predictor.dart';
@@ -133,21 +134,28 @@ class SharedPersonViewModel extends ChangeNotifier {
       leadingBlanks(year: month.year, month: month.month);
 
   CyclePrediction? get prediction => switch (data) {
-    final d? => predictor.predict(
-      readings: d.readings,
-      periods: d.periods,
-      today: today,
-      nights: d.wearableNights,
-      factors: d.profile.lifeFactors,
-    ),
+    final d? => predictor.forData(d, today: today),
     null => null,
   };
 
-  /// "Period expected today", "… in 4 days, around 12 Jun", why their
-  /// predictions are paused, or null.
+  /// "Period expected today", "… in 4 days, around 12 Jun", their window
+  /// in perimenopause, why their predictions are paused, or null.
   String? get nextPeriodText {
     if (prediction case final p? when p.isOnHold) {
       return pauseText(p, today: today, theirs: true);
+    }
+    if (prediction case CyclePrediction(
+      windowStart: final start?,
+      windowEnd: final end?,
+    )) {
+      String day(DateTime d) => formatShortDate(d, today: today);
+      final range = '${day(start)} and ${day(end)}';
+      return switch (prediction!.windowPlace(today)!) {
+        WindowPlace.ahead => 'Period expected between $range',
+        WindowPlace.open => 'Period could start any day, by ${day(end)}',
+        WindowPlace.passed =>
+          'Period is later than their usual window, between $range',
+      };
     }
     if (phases?.paused ?? false) return phasesPausedText;
     final date = prediction?.predictedNextPeriod ?? phases?.nextPeriod;

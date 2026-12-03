@@ -19,14 +19,13 @@ String shareId(String recipientWebId) => sha256
     .toString()
     .substring(0, 16);
 
-/// The part of [data] a recipient sees: the cycle data only. The health
-/// profile, remedy verdicts, shopping list, the shares and doses marked done
-/// stay with the owner, and so do day notes unless [includeNotes]. Of the
-/// profile only a pregnancy goes, so the recipient sees why predictions
-/// are paused; breastfeeding stays. With [includeContraception], the
-/// method, its schedule and the doses go too.
-/// Moods and body signs stay too unless [includeSigns]; a pregnancy test
-/// and a miscarriage always stay.
+/// The part of [data] a recipient sees: the cycle data only. The profile,
+/// remedy verdicts, shopping list, shares and doses marked done stay with
+/// the owner. Day notes go only with [includeNotes]; the method, schedule
+/// and doses only with [includeContraception]; moods, body signs and the
+/// Perimenopause chip only with [includeSigns]. Of the profile a pregnancy
+/// always goes, so the recipient sees why predictions are paused, and
+/// breastfeeding stays; a pregnancy test and a miscarriage never go.
 HealthData sharedView(
   HealthData data, {
   bool includeNotes = false,
@@ -48,6 +47,10 @@ HealthData sharedView(
   ],
   wearableNights: data.wearableNights,
   profile: HealthProfile(
+    conditions: {
+      if (includeSigns && data.profile.hasPerimenopause)
+        ReproductiveCondition.perimenopause,
+    },
     contraception: includeContraception ? data.profile.contraception : null,
     contraceptionSchedule: includeContraception
         ? data.profile.contraceptionSchedule

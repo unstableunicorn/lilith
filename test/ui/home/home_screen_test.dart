@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/data/pod/pod_service.dart';
 import 'package:lilith/data/received_share_repository.dart';
@@ -132,6 +133,62 @@ void main() {
       await pump(tester);
       expect(find.byKey(HomeKeys.paused), findsNothing);
       expect(find.byKey(HomeKeys.daysUntil), findsOneWidget);
+    });
+
+    group('with the Perimenopause chip', () {
+      Future<void> seed(int year, {DateTime? lastEnd}) => health.apply((d) {
+        var next = d.withProfile(
+          HealthProfile(
+            conditions: const {ReproductiveCondition.perimenopause},
+          ),
+        );
+        for (final (m, day) in [(2, 4), (3, 2), (4, 11), (5, 12)]) {
+          next = next.withPeriod(
+            PeriodEvent(
+              startDate: DateTime(year, m, day),
+              endDate: m == 5 ? lastEnd : null,
+            ),
+          );
+        }
+        return next;
+      });
+
+      testWidgets('the next period is a window', (tester) async {
+        await seed(2026);
+        await pump(tester);
+        expect(find.byKey(HomeKeys.window), findsOneWidget);
+        expect(find.byKey(HomeKeys.daysUntil), findsNothing);
+        await expectAccessible(tester);
+      });
+
+      testWidgets('a year on, the card says so and links its source', (
+        tester,
+      ) async {
+        await seed(2025, lastEnd: DateTime(2025, 5, 16));
+        await pump(tester);
+        expect(find.byKey(HomeKeys.paused), findsOneWidget);
+        expect(find.byKey(HomeKeys.window), findsNothing);
+        await tester.tap(find.byKey(HomeKeys.pauseSource));
+        expect(urls.opened, [Uri.parse(menopauseSource.url)]);
+        await expectAccessible(tester);
+      });
+
+      testWidgets('bleeding a year on: a GP note with its source, to hide', (
+        tester,
+      ) async {
+        await seed(2025, lastEnd: DateTime(2025, 5, 16));
+        await health.apply(
+          (d) => d.withPeriod(PeriodEvent(startDate: DateTime(2026, 6))),
+        );
+        await pump(tester);
+        expect(find.byKey(HomeKeys.bleedingCheck), findsOneWidget);
+        await expectAccessible(tester);
+        await tester.tap(find.byKey(HomeKeys.bleedingCheckSource));
+        expect(urls.opened, [Uri.parse(bleedingCheckSource.url)]);
+        await tester.tap(find.byKey(HomeKeys.hideBleedingCheck));
+        await tester.pumpAndSettle();
+        expect(find.byKey(HomeKeys.bleedingCheck), findsNothing);
+      });
     });
 
     testWidgets('shows the fact of the day and opens Learn', (tester) async {

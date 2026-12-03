@@ -9,6 +9,7 @@ import 'package:lilith/domain/contraception_schedule.dart';
 import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/day.dart';
 import 'package:lilith/domain/health_profile.dart';
+import 'package:lilith/domain/perimenopause.dart';
 import 'package:lilith/domain/tags.dart' as tags;
 import 'package:lilith/ui/core/dates.dart';
 
@@ -75,6 +76,14 @@ class LogViewModel extends ChangeNotifier {
 
   void setFlow(FlowIntensity flow) => _edit(_draft.copyWith(flow: flow));
 
+  /// With the Perimenopause chip, whether the bleeding chosen for the day
+  /// comes a year or more after the bleeding before it, so a GP should
+  /// check it.
+  bool get bleedingNeedsCheck =>
+      _repo.data.profile.hasPerimenopause &&
+      _draft.flow.isBleeding &&
+      comesAYearOn(_date, _repo.data.periods, _repo.data.dailyLogs);
+
   void toggleSymptom(Symptom symptom) => _edit(
     _draft.copyWith(
       symptoms: _draft.symptoms.contains(symptom)
@@ -121,6 +130,7 @@ class LogViewModel extends ChangeNotifier {
 
   bool _holds(BodySigns signs, LogGroup group) => switch (group) {
     LogGroup.moods => signs.moods.isNotEmpty,
+    LogGroup.menopause => signs.menopause.isNotEmpty,
     LogGroup.sleep => signs.sleep != null,
     LogGroup.digestion => signs.digestion.isNotEmpty,
     LogGroup.skin => signs.skin.isNotEmpty,
@@ -136,6 +146,8 @@ class LogViewModel extends ChangeNotifier {
 
   void toggleMood(Mood mood) =>
       _sign(signs.copyWith(moods: _toggled(signs.moods, mood)));
+  void toggleMenopause(MenopauseSign sign) =>
+      _sign(signs.copyWith(menopause: _toggled(signs.menopause, sign)));
   void toggleDigestion(Digestion sign) =>
       _sign(signs.copyWith(digestion: _toggled(signs.digestion, sign)));
   void toggleSkin(SkinSign sign) =>

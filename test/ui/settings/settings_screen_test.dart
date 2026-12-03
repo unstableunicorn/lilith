@@ -7,6 +7,7 @@ import 'package:lilith/data/setup_repository.dart';
 import 'package:lilith/domain/app_mode.dart';
 import 'package:lilith/domain/body_signs.dart';
 import 'package:lilith/domain/data_protection.dart';
+import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/ui/reminders/reminders_screen.dart';
 import 'package:lilith/ui/settings/security_key_screen.dart';
 import 'package:lilith/ui/settings/settings_screen.dart';
@@ -121,10 +122,28 @@ void main() {
       tester,
     ) async {
       await pump(tester, health: health);
-      for (final g in LogGroup.values) {
+      for (final g in LogGroup.values.where((g) => g != LogGroup.menopause)) {
         expect(on(tester, g), LogGroup.defaults.contains(g), reason: g.name);
       }
+      expect(
+        find.byKey(SettingsKeys.logGroup(LogGroup.menopause)),
+        findsNothing,
+      );
       await expectAccessible(tester);
+    });
+
+    testWidgets('with the Perimenopause chip, menopause signs are on', (
+      tester,
+    ) async {
+      await health.apply(
+        (d) => d.withProfile(
+          HealthProfile(
+            conditions: const {ReproductiveCondition.perimenopause},
+          ),
+        ),
+      );
+      await pump(tester, health: health);
+      expect(on(tester, LogGroup.menopause), isTrue);
     });
 
     testWidgets('turning a group on or off is saved to the pod', (
