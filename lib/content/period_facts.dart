@@ -2,6 +2,7 @@
 // questions, each with its source. Ported from CybrKat's LillithApp
 // (lib/constants/period_facts.dart).
 
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/content/symptom_advice.dart' show Source;
 
 class PeriodFact {
@@ -290,5 +291,39 @@ const List<KnowledgeEntry> knowledgeBase = [
     sources: [
       Source('NIH / NCBI', 'https://www.ncbi.nlm.nih.gov/books/NBK279054/'),
     ],
+  ),
+  KnowledgeEntry(
+    question: 'What is perimenopause?',
+    answer:
+        'Perimenopause is the years leading up to menopause, which is when '
+        'you have not had a period for 12 months. One of the first signs is '
+        'usually a change to your periods. Others include hot flushes and '
+        'night sweats, sleep problems, mood changes, poor memory and brain '
+        'fog, vaginal dryness, palpitations, joint pain and a lower sex '
+        'drive. It is different for everyone. Tick Perimenopause on your '
+        'Profile to see your next period as a window and log these signs.',
+    keywords: [
+      'perimenopause',
+      'menopause',
+      'menopausal',
+      'hot flush',
+      'night sweats',
+      'brain fog',
+    ],
+    sources: [menopauseSource],
+  ),
+  KnowledgeEntry(
+    question: 'Is bleeding after menopause normal?',
+    answer:
+        'Once you have not had a period for 12 months, any bleeding should '
+        'be checked by a GP, even if it is only a little or only once. It is '
+        'not usually serious, but it is important to get it checked.',
+    keywords: [
+      'bleeding after menopause',
+      'after menopause',
+      'postmenopausal',
+      'post-menopausal',
+    ],
+    sources: [bleedingCheckSource],
   ),
 ];

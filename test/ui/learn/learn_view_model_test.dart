@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lilith/content/perimenopause.dart';
 import 'package:lilith/content/period_facts.dart';
 import 'package:lilith/ui/learn/learn_view_model.dart';
 
@@ -19,6 +20,24 @@ void main() {
     vm.ask('Tell me about ${entry.keywords.first}');
     expect(vm.asked, isTrue);
     expect(vm.answer, entry);
+  });
+
+  group('perimenopause', () {
+    final cases = [
+      ('what is it', 'What is perimenopause?', menopauseSource),
+      ('hot flushes', 'Are my hot flushes the menopause?', menopauseSource),
+      (
+        'bleeding after menopause',
+        'Is bleeding after menopause normal?',
+        bleedingCheckSource,
+      ),
+    ];
+    for (final (name, question, source) in cases) {
+      test('$name: answered with its NHS source', () {
+        vm.ask(question);
+        expect(vm.answer?.sources, contains(source));
+      });
+    }
   });
 
   test(
