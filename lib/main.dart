@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:lilith/data/app_lock_repository.dart';
 import 'package:lilith/data/biometrics.dart';
 import 'package:lilith/data/contraception_reminder_repository.dart';
+import 'package:lilith/data/daily_reminder_answers.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/device_storage.dart';
 import 'package:lilith/data/encrypted_device_copy.dart';
@@ -15,7 +16,6 @@ import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/data/kept_views.dart';
 import 'package:lilith/data/local_biometrics.dart';
 import 'package:lilith/data/mode_memory.dart';
-import 'package:lilith/data/nothing_to_report_repository.dart';
 import 'package:lilith/data/notifications/local_notification_service.dart';
 import 'package:lilith/data/notifications/notification_service.dart';
 import 'package:lilith/data/page_settings_repository.dart';
@@ -553,8 +553,9 @@ class _RootState extends State<_Root> {
               dispose: (_, repo) => repo.dispose(),
               child: Provider(
                 lazy: false,
-                create: (context) => NothingToReportRepository(
+                create: (context) => DailyReminderAnswers(
                   context.read<HealthRepository>(),
+                  context.read<ReminderRepository>(),
                   context.read<NotificationService>(),
                   context.read<SettingsStore>(),
                 ),

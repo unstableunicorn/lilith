@@ -60,6 +60,18 @@ class ReminderRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether a period is in progress today, which gives the daily reminder
+  /// "Period ended" in place of "Nothing to report".
+  bool get duringPeriod => _duringPeriod;
+  bool _duringPeriod = false;
+
+  /// Sets [duringPeriod], scheduling the daily reminder again to match.
+  Future<void> setDuringPeriod({required bool during}) async {
+    if (during == _duringPeriod) return;
+    _duringPeriod = during;
+    await _apply();
+  }
+
   Contraception? _doseMethod;
   ContraceptionSchedule? _doseSchedule;
 
@@ -191,7 +203,9 @@ class ReminderRepository extends ChangeNotifier {
 
   Future<void> _apply() async {
     if (_setting.enabled && isAvailable && _dailyApplies) {
-      await _notifications.scheduleDaily(_setting.reminderAfter(now()));
+      await _notifications.scheduleDaily(
+        _setting.reminderAfter(now(), duringPeriod: _duringPeriod),
+      );
     } else {
       await _notifications.cancel(dailyReminderId);
     }

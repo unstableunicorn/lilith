@@ -66,5 +66,32 @@ void main() {
     test('snoozed, a tap on it still opens Log', () {
       expect(tapOpensLog(dailyLaterId), isTrue);
     });
+
+    group('during a period', () {
+      final during = setting.reminderAfter(now, duringPeriod: true);
+
+      test('offers Log it, Snooze and Period ended', () {
+        expect(during.actions, periodDailyActions);
+        expect(periodDailyActions, [
+          ReminderAction.log,
+          ReminderAction.later,
+          ReminderAction.ended,
+        ]);
+        expect(reminderActionSets, contains(periodDailyActions));
+      });
+
+      test('says so, and carries it for a snooze', () {
+        expect(during.body.toLowerCase(), contains('period ended'));
+        expect(during.payload, duringPeriodPayload);
+        expect(setting.reminderAfter(now).payload, isNull);
+      });
+
+      test('snoozed, keeps its buttons and text', () {
+        final later = laterReminder(setting, now: now, duringPeriod: true);
+        expect(later.actions, periodDailyActions);
+        expect(later.body, during.body);
+        expect(later.payload, duringPeriodPayload);
+      });
+    });
   });
 }

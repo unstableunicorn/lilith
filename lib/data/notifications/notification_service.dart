@@ -22,7 +22,17 @@ enum ReminderAction {
 
   /// Brings the daily reminder back an hour later, without opening the app.
   later,
+
+  /// Ends the period in progress today, without opening the app.
+  ended,
 }
+
+/// On the daily reminder to log while a period is in progress.
+const List<ReminderAction> periodDailyActions = [
+  ReminderAction.log,
+  ReminderAction.later,
+  ReminderAction.ended,
+];
 
 /// On the daily reminder to log.
 const List<ReminderAction> dailyActions = [
@@ -39,6 +49,7 @@ const List<List<ReminderAction>> reminderActionSets = [
   takenActions,
   doneActions,
   dailyActions,
+  periodDailyActions,
 ];
 
 /// On a pill reminder.

@@ -10,6 +10,14 @@ import '../../fakes/fake_notification_service.dart';
 import '../../fakes/fake_settings_store.dart';
 
 void main() {
+  Reminder reminder(List<ReminderAction> actions) => Reminder(
+    id: 15,
+    at: DateTime(2026, 6, 24, 8),
+    title: 'Title',
+    body: 'Body',
+    actions: actions,
+  );
+
   group('the daily buttons, handled without the app', () {
     final now = DateTime(2026, 12, 13, 7, 1);
     NotificationResponse tap(ReminderAction a) => NotificationResponse(
@@ -49,15 +57,65 @@ void main() {
       expect(notifications.scheduled[dailyLaterId]?.at, now.add(dailySnooze));
       expect(settings.nothingDays, isEmpty);
     });
-  });
 
-  Reminder reminder(List<ReminderAction> actions) => Reminder(
-    id: 15,
-    at: DateTime(2026, 6, 24, 8),
-    title: 'Title',
-    body: 'Body',
-    actions: actions,
-  );
+    test('Period ended keeps today and tells the running app', () async {
+      final settings = FakeSettingsStore();
+      var told = 0;
+      await handleNotificationAction(
+        tap(ReminderAction.ended),
+        settings: settings,
+        notifications: FakeNotificationService(),
+        now: now,
+        onMarked: () => told++,
+      );
+      expect(settings.periodEndedOn, DateTime(2026, 12, 13));
+      expect(told, 1);
+    });
+
+    test('Snooze 1 hour during a period keeps the period buttons', () async {
+      final settings = FakeSettingsStore()
+        ..reminder = const ReminderSetting(enabled: true, hour: 7);
+      final notifications = FakeNotificationService();
+      await handleNotificationAction(
+        NotificationResponse(
+          notificationResponseType:
+              NotificationResponseType.selectedNotificationAction,
+          id: dailyReminderId,
+          actionId: ReminderAction.later.name,
+          payload: duringPeriodPayload,
+        ),
+        settings: settings,
+        notifications: notifications,
+        now: now,
+        onMarked: () {},
+      );
+      expect(
+        notifications.scheduled[dailyLaterId]?.actions,
+        periodDailyActions,
+      );
+    });
+
+    test('Period ended reads as such and does not open the app', () {
+      final android = LocalNotificationService.detailsFor(
+        reminder(periodDailyActions),
+      ).android?.actions;
+      final ended = android?.singleWhere(
+        (a) => a.id == ReminderAction.ended.name,
+      );
+      expect(ended?.title, 'Period ended');
+      expect(ended?.showsUserInterface, isFalse);
+      final ios = [
+        for (final c in LocalNotificationService.darwinCategories)
+          for (final a in c.actions)
+            if (a.identifier == ReminderAction.ended.name) a,
+      ].first;
+      expect(ios.title, 'Period ended');
+      expect(
+        ios.options,
+        isNot(contains(DarwinNotificationActionOption.foreground)),
+      );
+    });
+  });
 
   test('Android shows the white mark, not the launcher icon', () {
     expect(LocalNotificationService.androidIcon, 'ic_notification');

@@ -63,6 +63,13 @@ class FakeSettingsStore implements SettingsStore {
   Future<void> writeDoseCache(DoseCache cache) async => doseCache = cache;
 
   Set<DateTime> nothingDays = {};
+  DateTime? periodEndedOn;
+
+  @override
+  Future<DateTime?> readPeriodEndedOn() async => periodEndedOn;
+
+  @override
+  Future<void> writePeriodEndedOn(DateTime? day) async => periodEndedOn = day;
 
   @override
   Future<Set<DateTime>> readNothingDays() async => {...nothingDays};

@@ -7,12 +7,13 @@ import 'dart:ui';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:lilith/data/contraception_reminder_repository.dart';
-import 'package:lilith/data/nothing_to_report_repository.dart';
+import 'package:lilith/data/daily_reminder_answers.dart';
 import 'package:lilith/data/notifications/notification_service.dart';
 import 'package:lilith/data/period_reminder_repository.dart';
 import 'package:lilith/data/settings_store.dart';
 import 'package:lilith/domain/contraception_reminders.dart';
 import 'package:lilith/domain/period_reminders.dart';
+import 'package:lilith/domain/reminder_setting.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -42,8 +43,16 @@ Future<void> handleNotificationAction(
     case ReminderAction.nothing:
       await markNothingToReport(settings, now: now);
       onMarked();
+    case ReminderAction.ended:
+      await markPeriodEnded(settings, now: now);
+      onMarked();
     case ReminderAction.later:
-      await snoozeDaily(settings, notifications, now: now);
+      await snoozeDaily(
+        settings,
+        notifications,
+        now: now,
+        duringPeriod: r.payload == duringPeriodPayload,
+      );
     case ReminderAction.log || null:
       break;
   }
@@ -168,6 +177,11 @@ class LocalNotificationService implements NotificationService {
       'Snooze 1 hour',
       cancelNotification: true,
     ),
+    ReminderAction.ended => AndroidNotificationAction(
+      a.name,
+      'Period ended',
+      cancelNotification: true,
+    ),
   };
 
   /// The iOS category that carries [actions], or null for none.
@@ -203,6 +217,10 @@ class LocalNotificationService implements NotificationService {
         ReminderAction.later => DarwinNotificationAction.plain(
           a.name,
           'Snooze 1 hour',
+        ),
+        ReminderAction.ended => DarwinNotificationAction.plain(
+          a.name,
+          'Period ended',
         ),
       };
 

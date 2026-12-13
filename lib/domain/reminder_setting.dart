@@ -15,15 +15,24 @@ const int dailyLaterId = 3;
 /// How long Snooze on the daily reminder waits.
 const Duration dailySnooze = Duration(hours: 1);
 
+/// Carried by the daily reminder while a period is in progress, so a
+/// snooze made without the app keeps the period's buttons.
+const String duringPeriodPayload = 'period';
+
 /// The daily reminder again, once, [dailySnooze] after [now].
-Reminder laterReminder(ReminderSetting setting, {required DateTime now}) {
-  final daily = setting.reminderAfter(now);
+Reminder laterReminder(
+  ReminderSetting setting, {
+  required DateTime now,
+  bool duringPeriod = false,
+}) {
+  final daily = setting.reminderAfter(now, duringPeriod: duringPeriod);
   return Reminder(
     id: dailyLaterId,
     at: now.add(dailySnooze),
     title: daily.title,
     body: daily.body,
     actions: daily.actions,
+    payload: daily.payload,
     exact: true,
   );
 }
@@ -125,14 +134,18 @@ class ReminderSetting {
   }
 
   /// The reminder to schedule, repeating daily from its first time.
-  Reminder reminderAfter(DateTime now) => Reminder(
+  /// [duringPeriod] offers "Period ended" in place of "Nothing to report".
+  Reminder reminderAfter(DateTime now, {bool duringPeriod = false}) => Reminder(
     id: dailyReminderId,
     at: nextAfter(now),
     title: 'Time to log',
-    body:
-        'How is today? Log your flow, symptoms or mood, or tap Nothing to '
-        'report.',
-    actions: dailyActions,
+    body: duringPeriod
+        ? 'How is today? Log your flow and symptoms, or tap Period ended '
+              "if it's over."
+        : 'How is today? Log your flow, symptoms or mood, or tap Nothing '
+              'to report.',
+    actions: duringPeriod ? periodDailyActions : dailyActions,
+    payload: duringPeriod ? duringPeriodPayload : null,
     exact: true,
   );
 

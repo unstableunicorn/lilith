@@ -78,6 +78,19 @@ void main() {
     expect(await store.readNothingDays(), isEmpty);
   });
 
+  test('keeps the day Period ended was tapped until cleared; none when '
+      'corrupt', () async {
+    expect(await store.readPeriodEndedOn(), isNull);
+    await store.writePeriodEndedOn(DateTime(2026, 12, 13));
+    expect(await store.readPeriodEndedOn(), DateTime(2026, 12, 13));
+    await store.writePeriodEndedOn(null);
+    expect(await store.readPeriodEndedOn(), isNull);
+    SharedPreferences.setMockInitialValues({
+      SharedPreferencesSettingsStore.periodEndedKey: 'soon',
+    });
+    expect(await store.readPeriodEndedOn(), isNull);
+  });
+
   test('keeps the day a check-in is snoozed through', () async {
     expect(await store.readSnoozedThrough(), isNull);
     await store.writeSnoozedThrough(DateTime(2026, 6, 25));
