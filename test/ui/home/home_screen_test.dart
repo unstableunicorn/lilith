@@ -286,6 +286,19 @@ void main() {
       expect(find.text('Low 100%'), findsOneWidget);
     });
 
+    testWidgets('opens Log on today, whatever day Log was last on', (
+      tester,
+    ) async {
+      tabs
+        ..openLog(DateTime(2026, 5, 1))
+        ..show(ShellTab.today);
+      await pump(tester);
+      await tester.tap(find.byKey(HomeKeys.logDay));
+      await tester.pumpAndSettle();
+      expect(tabs.current, ShellTab.log);
+      expect(tabs.logDate, today);
+    });
+
     testWidgets("summarises today's log and opens the log screen", (
       tester,
     ) async {
