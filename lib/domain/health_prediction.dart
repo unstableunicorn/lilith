@@ -21,6 +21,11 @@ extension HealthPrediction on CyclePredictor {
       factors: profile.lifeFactors,
       perimenopause: profile.hasPerimenopause,
       lastBleeding: lastBleedingDay(data.periods, data.dailyLogs, today: today),
+      bledAfterYear: bleedingAfterYear(
+        data.periods,
+        data.dailyLogs,
+        today: today,
+      ),
     );
   }
 }

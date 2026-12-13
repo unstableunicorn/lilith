@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lilith/data/health_repository.dart';
 import 'package:lilith/domain/cycle_predictor.dart';
+import 'package:lilith/domain/daily_log.dart';
 import 'package:lilith/domain/data_protection.dart';
 import 'package:lilith/domain/health_profile.dart';
 import 'package:lilith/domain/period_event.dart';
@@ -26,6 +27,7 @@ void main() {
     bool chip = true,
     DateTime? lastEnd,
     DateTime? laterStart,
+    DailyLog? laterLog,
   }) async {
     repo = HealthRepository(FakePodService(), protection: DataProtection.plain);
     await repo.load();
@@ -43,6 +45,7 @@ void main() {
       if (laterStart != null) {
         next = next.withPeriod(PeriodEvent(startDate: laterStart));
       }
+      if (laterLog != null) next = next.withDailyLog(laterLog);
       return next;
     });
     return HomeViewModel(repo, now: () => today);
@@ -122,6 +125,21 @@ void main() {
       final vm = await seedBleed();
       expect(vm.bleedingCheckDay, bled);
       expect(vm.bleedingCheckText(bled), contains(day(bled)));
+    });
+
+    test('after spotting alone: no headline, and waits for a period', () async {
+      final spotted = DateTime(2027, 7);
+      today = DateTime(2027, 7, 3);
+      final vm = await seed(
+        lastEnd: DateTime(2026, 5, 16),
+        laterLog: DailyLog(date: spotted, flow: FlowIntensity.spotting),
+      );
+      expect(vm.bleedingCheckDay, spotted);
+      expect(vm.nextPeriodHeadline, isNull);
+      expect(
+        vm.howText(vm.prediction),
+        'Predictions start again when you log your next period.',
+      );
     });
 
     test('without the chip there is none', () async {
