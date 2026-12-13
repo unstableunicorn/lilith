@@ -126,4 +126,59 @@ void perimenopauseTests() {
     expect(p.method, PredictionMethod.yearWithoutPeriod);
     expect(p.lastBleeding, spotted);
   });
+
+  group('bleeding again after a year without', () {
+    // Over a year after the last period, which started on 12 May 2026.
+    final spotted = DateTime(2027, 6);
+
+    CyclePrediction predictWith({
+      required DateTime on,
+      List<PeriodEvent> later = const [],
+      bool spotting = true,
+      bool perimenopause = true,
+    }) => predictor.forData(
+      HealthData(
+        periods: [...varying, ...later],
+        dailyLogs: [
+          if (spotting) DailyLog(date: spotted, flow: FlowIntensity.spotting),
+        ],
+        profile: perimenopause ? chip : HealthProfile(),
+      ),
+      today: on,
+    );
+
+    test('a day of flow or spotting alone waits for a logged period', () {
+      final p = predictWith(on: DateTime(2027, 6, 5));
+      expect(p.method, PredictionMethod.awaitingPeriod);
+      expect(p.isOnHold, isTrue);
+      expect(p.predictedNextPeriod, isNull);
+      expect(p.windowStart, isNull);
+      expect(p.lastBleeding, isNull);
+    });
+
+    test('a period logged after it predicts again, as a window', () {
+      final p = predictWith(
+        later: periodsOn([DateTime(2027, 6, 20)]),
+        on: DateTime(2027, 6, 25),
+      );
+      expect(p.method, PredictionMethod.cycleAverage);
+      expect(p.windowStart, DateTime(2027, 7, 16));
+      expect(p.windowEnd, DateTime(2027, 7, 30));
+    });
+
+    test('a period logged a year on predicts again from it', () {
+      final p = predictWith(
+        later: periodsOn([spotted]),
+        spotting: false,
+        on: DateTime(2027, 6, 5),
+      );
+      expect(p.method, PredictionMethod.cycleAverage);
+      expect(p.windowStart, DateTime(2027, 6, 27));
+    });
+
+    test('without the chip, flow alone is not special', () {
+      final p = predictWith(perimenopause: false, on: DateTime(2027, 6, 5));
+      expect(p.isOnHold, isFalse);
+    });
+  });
 }

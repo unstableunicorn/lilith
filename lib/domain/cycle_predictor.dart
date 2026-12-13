@@ -179,7 +179,7 @@ class CyclePredictor {
   /// Predict relative to [today]; readings after it are ignored. With
   /// [perimenopause], cycles up to a year long count, the next period is
   /// also given as a window, and nothing is predicted a year after
-  /// [lastBleeding].
+  /// [lastBleeding], nor after [bledAfterYear] until a period starts.
   CyclePrediction predict({
     required List<TemperatureReading> readings,
     required List<PeriodEvent> periods,
@@ -191,6 +191,7 @@ class CyclePredictor {
     List<LifeFactor> factors = const [],
     bool perimenopause = false,
     DateTime? lastBleeding,
+    DateTime? bledAfterYear,
   }) {
     final result = _predict(
       readings: readings,
@@ -202,6 +203,7 @@ class CyclePredictor {
       factors: factors,
       perimenopause: perimenopause,
       lastBleeding: lastBleeding,
+      bledAfterYear: bledAfterYear,
     );
     if (result.isOnHold ||
         maxConfidence == null ||
@@ -237,6 +239,7 @@ class CyclePredictor {
     required List<LifeFactor> factors,
     required bool perimenopause,
     required DateTime? lastBleeding,
+    required DateTime? bledAfterYear,
   }) {
     final now = dateOnly(today);
     final sorted = [...periods]
@@ -276,6 +279,14 @@ class CyclePredictor {
         method: PredictionMethod.yearWithoutPeriod,
         confidence: PredictionConfidence.none,
         lastBleeding: bled,
+      );
+    }
+    // Flow or spotting after that year is no period to predict from.
+    if (bledAfterYear case final bled?
+        when perimenopause && starts.last.isBefore(bled)) {
+      return const CyclePrediction(
+        method: PredictionMethod.awaitingPeriod,
+        confidence: PredictionConfidence.none,
       );
     }
 
