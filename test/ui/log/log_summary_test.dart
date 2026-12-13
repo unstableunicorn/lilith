@@ -8,6 +8,16 @@ void main() {
   final cases = [
     (name: 'an empty day', log: DailyLog(date: day), want: 'nothing logged'),
     (
+      name: 'a day checked in with nothing to report',
+      log: DailyLog(date: day, nothingToReport: true),
+      want: 'nothing to report',
+    ),
+    (
+      name: 'a day with something logged after nothing to report',
+      log: DailyLog(date: day, nothingToReport: true, painLevel: 2),
+      want: 'pain 2/10',
+    ),
+    (
       name: 'flow, symptoms and pain',
       log: DailyLog(
         date: day,

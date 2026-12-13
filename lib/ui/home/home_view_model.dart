@@ -155,9 +155,14 @@ class HomeViewModel extends ChangeNotifier {
     PredictionMethod.usualCycleLength =>
       'Based on the usual cycle length you entered. Your own cycles take '
           'over once two are logged.',
-    PredictionMethod.cycleAverage when p.cycleCount == 0 =>
+    PredictionMethod.cycleAverage
+        when p.cycleCount == 0 && _repo.data.periods.length < 2 =>
       'Only one period logged, so this assumes a typical '
           '${CyclePredictor.defaultCycleLength}-day cycle.',
+    // Every gap between periods is longer than a cycle can be.
+    PredictionMethod.cycleAverage when p.cycleCount == 0 =>
+      'Your periods are too far apart to count as cycles, so this assumes '
+          'a typical ${CyclePredictor.defaultCycleLength}-day cycle.',
     PredictionMethod.cycleAverage when p.windowStart != null =>
       'Perimenopause makes cycles vary, so this is the range of your last '
           '${math.min(p.cycleCount, CyclePredictor.windowCycles)} cycles: '
@@ -283,14 +288,17 @@ class HomeViewModel extends ChangeNotifier {
   };
 
   /// The days of the period in progress, up to yesterday and back to the
-  /// last day with flow logged, that have no flow logged; oldest first.
+  /// last day with flow logged, that have no flow logged; oldest first. A
+  /// day marked "Nothing to report" answers for its flow too.
   List<DateTime> get missedFlowDays {
     final start = periodInProgress?.startDate;
     if (start == null) return const [];
+    bool answered(DailyLog? log) =>
+        bleeds(log) || (log?.nothingToReport ?? false);
     final days = <DateTime>[];
     for (
       var d = addDays(today, -1);
-      !d.isBefore(start) && !bleeds(_repo.data.logFor(d));
+      !d.isBefore(start) && !answered(_repo.data.logFor(d));
       d = addDays(d, -1)
     ) {
       days.insert(0, d);
