@@ -48,6 +48,12 @@ abstract interface class SettingsStore {
 
   Future<void> writeDoseCache(DoseCache cache);
 
+  /// The days "Nothing to report" was tapped on this phone and not yet
+  /// written to the pod; none until written.
+  Future<Set<DateTime>> readNothingDays();
+
+  Future<void> writeNothingDays(Set<DateTime> days);
+
   /// The app lock on this phone; off until a PIN is set.
   Future<AppLock> readAppLock();
 
@@ -85,6 +91,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const String pageSettingsKey = 'page_settings';
   static const String snoozeKey = 'check_in_snoozed_through';
   static const String doseCacheKey = 'dose_cache';
+  static const String nothingDaysKey = 'nothing_to_report';
   static const String appLockKey = 'app_lock';
   static const String modeKey = 'app_mode';
   static const String sessionKey = 'signed_in';
@@ -193,6 +200,32 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   Future<void> writeDoseCache(DoseCache cache) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(doseCacheKey, jsonEncode(cache.toJson()));
+  }
+
+  /// Written from a notification's own isolate too, so read fresh.
+  @override
+  Future<Set<DateTime>> readNothingDays() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final raw = prefs.getString(nothingDaysKey);
+    if (raw == null) return {};
+    try {
+      return {
+        for (final d in jsonDecode(raw) as List)
+          if (DateTime.tryParse('$d') case final day?) dateOnly(day),
+      };
+    } on Object {
+      return {};
+    }
+  }
+
+  @override
+  Future<void> writeNothingDays(Set<DateTime> days) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      nothingDaysKey,
+      jsonEncode([for (final d in days) dateOnly(d).toIso8601String()]),
+    );
   }
 
   /// A snooze is written from a notification's own isolate, so this one's

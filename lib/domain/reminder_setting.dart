@@ -9,6 +9,25 @@ const int dailyReminderId = 1;
 /// The id of the test notification sent from Reminders.
 const int testReminderId = 2;
 
+/// The id of the daily reminder snoozed for an hour.
+const int dailyLaterId = 3;
+
+/// How long Snooze on the daily reminder waits.
+const Duration dailySnooze = Duration(hours: 1);
+
+/// The daily reminder again, once, [dailySnooze] after [now].
+Reminder laterReminder(ReminderSetting setting, {required DateTime now}) {
+  final daily = setting.reminderAfter(now);
+  return Reminder(
+    id: dailyLaterId,
+    at: now.add(dailySnooze),
+    title: daily.title,
+    body: daily.body,
+    actions: daily.actions,
+    exact: true,
+  );
+}
+
 /// A notification to show at once, so the user sees reminders reach them.
 Reminder testReminder(DateTime now) => Reminder(
   id: testReminderId,
@@ -110,7 +129,10 @@ class ReminderSetting {
     id: dailyReminderId,
     at: nextAfter(now),
     title: 'Time to log',
-    body: 'Your temperature and how today feels, before the day gets going.',
+    body:
+        'How is today? Log your flow, symptoms or mood, or tap Nothing to '
+        'report.',
+    actions: dailyActions,
     exact: true,
   );
 

@@ -24,6 +24,7 @@ const int checkInReminderId = 15;
 bool tapOpensLog(int? reminderId) =>
     const {
       dailyReminderId,
+      dailyLaterId,
       _dueTodayId,
       _possiblyLateId,
       _lateId,

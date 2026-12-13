@@ -6,7 +6,51 @@ import 'package:lilith/domain/contraception_reminders.dart';
 import 'package:lilith/domain/period_reminders.dart';
 import 'package:lilith/domain/reminder_setting.dart';
 
+import '../../fakes/fake_notification_service.dart';
+import '../../fakes/fake_settings_store.dart';
+
 void main() {
+  group('the daily buttons, handled without the app', () {
+    final now = DateTime(2026, 12, 13, 7, 1);
+    NotificationResponse tap(ReminderAction a) => NotificationResponse(
+      notificationResponseType:
+          NotificationResponseType.selectedNotificationAction,
+      id: dailyReminderId,
+      actionId: a.name,
+    );
+
+    test('Nothing to report keeps today and tells the running app', () async {
+      final settings = FakeSettingsStore();
+      final notifications = FakeNotificationService();
+      var told = 0;
+      await handleNotificationAction(
+        tap(ReminderAction.nothing),
+        settings: settings,
+        notifications: notifications,
+        now: now,
+        onMarked: () => told++,
+      );
+      expect(settings.nothingDays, {DateTime(2026, 12, 13)});
+      expect(told, 1);
+      expect(notifications.scheduled, isEmpty);
+    });
+
+    test('Snooze 1 hour schedules it again, and keeps no day', () async {
+      final settings = FakeSettingsStore()
+        ..reminder = const ReminderSetting(enabled: true, hour: 7);
+      final notifications = FakeNotificationService();
+      await handleNotificationAction(
+        tap(ReminderAction.later),
+        settings: settings,
+        notifications: notifications,
+        now: now,
+        onMarked: () {},
+      );
+      expect(notifications.scheduled[dailyLaterId]?.at, now.add(dailySnooze));
+      expect(settings.nothingDays, isEmpty);
+    });
+  });
+
   Reminder reminder(List<ReminderAction> actions) => Reminder(
     id: 15,
     at: DateTime(2026, 6, 24, 8),
@@ -50,6 +94,45 @@ void main() {
       actions[ReminderAction.snooze.name],
       isNot(contains(DarwinNotificationActionOption.foreground)),
     );
+  });
+
+  test('the daily buttons read Nothing to report and Snooze 1 hour, and '
+      'neither opens the app', () {
+    final android = {
+      for (final a
+          in LocalNotificationService.detailsFor(reminder(dailyActions))
+                  .android
+                  ?.actions ??
+              const <AndroidNotificationAction>[])
+        a.id: a,
+    };
+    final ios = {
+      for (final c in LocalNotificationService.darwinCategories)
+        for (final a in c.actions) a.identifier: a,
+    };
+    for (final (action, label) in [
+      (ReminderAction.nothing, 'Nothing to report'),
+      (ReminderAction.later, 'Snooze 1 hour'),
+    ]) {
+      expect(android[action.name]?.title, label);
+      expect(android[action.name]?.showsUserInterface, isFalse);
+      expect(ios[action.name]?.title, label);
+      expect(
+        ios[action.name]?.options,
+        isNot(contains(DarwinNotificationActionOption.foreground)),
+      );
+      expect(
+        LocalNotificationService.opens(
+          NotificationResponse(
+            notificationResponseType:
+                NotificationResponseType.selectedNotificationAction,
+            id: dailyReminderId,
+            actionId: action.name,
+          ),
+        ),
+        isNull,
+      );
+    }
   });
 
   test("a reminder's buttons reach both platforms", () {

@@ -61,6 +61,23 @@ void main() {
     expect(await store.readReminder(), on);
   });
 
+  test('keeps the days marked nothing to report, none by default and when '
+      'corrupt', () async {
+    expect(await store.readNothingDays(), isEmpty);
+    await store.writeNothingDays({
+      DateTime(2026, 12, 13),
+      DateTime(2026, 12, 14),
+    });
+    expect(await store.readNothingDays(), {
+      DateTime(2026, 12, 13),
+      DateTime(2026, 12, 14),
+    });
+    SharedPreferences.setMockInitialValues({
+      SharedPreferencesSettingsStore.nothingDaysKey: '{not json',
+    });
+    expect(await store.readNothingDays(), isEmpty);
+  });
+
   test('keeps the day a check-in is snoozed through', () async {
     expect(await store.readSnoozedThrough(), isNull);
     await store.writeSnoozedThrough(DateTime(2026, 6, 25));

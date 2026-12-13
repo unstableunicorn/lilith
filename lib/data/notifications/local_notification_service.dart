@@ -7,6 +7,7 @@ import 'dart:ui';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:lilith/data/contraception_reminder_repository.dart';
+import 'package:lilith/data/nothing_to_report_repository.dart';
 import 'package:lilith/data/notifications/notification_service.dart';
 import 'package:lilith/data/period_reminder_repository.dart';
 import 'package:lilith/data/settings_store.dart';
@@ -18,30 +19,48 @@ import 'package:timezone/timezone.dart' as tz;
 /// Where a running app hears of a mark made in the background isolate.
 const String _markedPort = 'lilith.doseMarked';
 
+/// What a button that does not open the app does. [onMarked] tells a
+/// running app that a mark is waiting to go to the pod.
+Future<void> handleNotificationAction(
+  NotificationResponse r, {
+  required SettingsStore settings,
+  required NotificationService notifications,
+  required DateTime now,
+  required void Function() onMarked,
+}) async {
+  final action = ReminderAction.values
+      .where((a) => a.name == r.actionId)
+      .firstOrNull;
+  switch (action) {
+    case ReminderAction.snooze:
+      await snoozeCheckIn(settings, notifications, now: now);
+    case ReminderAction.taken || ReminderAction.done:
+      if (doseDayOf(r.payload) case final day?) {
+        await markDoseDone(settings, notifications, day: day, now: now);
+        onMarked();
+      }
+    case ReminderAction.nothing:
+      await markNothingToReport(settings, now: now);
+      onMarked();
+    case ReminderAction.later:
+      await snoozeDaily(settings, notifications, now: now);
+    case ReminderAction.log || null:
+      break;
+  }
+}
+
 /// Runs in a fresh isolate the plugin starts when a button that does not
 /// open the app is tapped, whether or not the app is running.
 @pragma('vm:entry-point')
 Future<void> onBackgroundNotificationAction(NotificationResponse r) async {
-  final marks = {ReminderAction.taken.name, ReminderAction.done.name};
-  if (r.actionId == ReminderAction.snooze.name) {
-    DartPluginRegistrant.ensureInitialized();
-    await snoozeCheckIn(
-      SharedPreferencesSettingsStore(),
-      LocalNotificationService(),
-      now: DateTime.now(),
-    );
-  } else if (marks.contains(r.actionId)) {
-    if (doseDayOf(r.payload) case final day?) {
-      DartPluginRegistrant.ensureInitialized();
-      await markDoseDone(
-        SharedPreferencesSettingsStore(),
-        LocalNotificationService(),
-        day: day,
-        now: DateTime.now(),
-      );
-      IsolateNameServer.lookupPortByName(_markedPort)?.send(null);
-    }
-  }
+  DartPluginRegistrant.ensureInitialized();
+  await handleNotificationAction(
+    r,
+    settings: SharedPreferencesSettingsStore(),
+    notifications: LocalNotificationService(),
+    now: DateTime.now(),
+    onMarked: () => IsolateNameServer.lookupPortByName(_markedPort)?.send(null),
+  );
 }
 
 class LocalNotificationService implements NotificationService {
@@ -139,6 +158,16 @@ class LocalNotificationService implements NotificationService {
       'Done',
       cancelNotification: true,
     ),
+    ReminderAction.nothing => AndroidNotificationAction(
+      a.name,
+      'Nothing to report',
+      cancelNotification: true,
+    ),
+    ReminderAction.later => AndroidNotificationAction(
+      a.name,
+      'Snooze 1 hour',
+      cancelNotification: true,
+    ),
   };
 
   /// The iOS category that carries [actions], or null for none.
@@ -167,6 +196,14 @@ class LocalNotificationService implements NotificationService {
         ),
         ReminderAction.taken => DarwinNotificationAction.plain(a.name, 'Taken'),
         ReminderAction.done => DarwinNotificationAction.plain(a.name, 'Done'),
+        ReminderAction.nothing => DarwinNotificationAction.plain(
+          a.name,
+          'Nothing to report',
+        ),
+        ReminderAction.later => DarwinNotificationAction.plain(
+          a.name,
+          'Snooze 1 hour',
+        ),
       };
 
   /// How [reminder] is shown on each platform.

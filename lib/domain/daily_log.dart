@@ -72,6 +72,7 @@ class DailyLog {
     this.contraceptionDoneAt,
     BodySigns? signs,
     this.miscarriage = false,
+    this.nothingToReport = false,
   }) : date = dateOnly(date),
        symptoms = Set.unmodifiable(symptoms),
        painLevel = painLevel?.clamp(0, 10),
@@ -93,6 +94,7 @@ class DailyLog {
     ),
     signs: BodySigns.fromJson(json['signs']),
     miscarriage: json['miscarriage'] == true,
+    nothingToReport: json['nothingToReport'] == true,
   );
 
   final DateTime date;
@@ -118,6 +120,10 @@ class DailyLog {
   /// Whether a miscarriage is logged on the day. Never sent to a follower.
   final bool miscarriage;
 
+  /// Whether "Nothing to report" was chosen on the daily reminder: the
+  /// day was checked in, with no flow. It does not end a period.
+  final bool nothingToReport;
+
   /// The longest note the Log tab takes.
   static const int maxNoteLength = 1000;
 
@@ -130,7 +136,8 @@ class DailyLog {
       note == null &&
       contraceptionDoneAt == null &&
       signs.isEmpty &&
-      !miscarriage;
+      !miscarriage &&
+      !nothingToReport;
 
   /// A copy with the given fields replaced. [clearPain],
   /// [clearOvulationTest], [clearNote] and [clearContraceptionDone] unset a
@@ -148,6 +155,7 @@ class DailyLog {
     bool clearContraceptionDone = false,
     BodySigns? signs,
     bool? miscarriage,
+    bool? nothingToReport,
   }) => DailyLog(
     contraceptionDoneAt: clearContraceptionDone
         ? null
@@ -155,6 +163,7 @@ class DailyLog {
     note: clearNote ? null : (note ?? this.note),
     signs: signs ?? this.signs,
     miscarriage: miscarriage ?? this.miscarriage,
+    nothingToReport: nothingToReport ?? this.nothingToReport,
     date: date,
     flow: flow ?? this.flow,
     symptoms: symptoms ?? this.symptoms,
@@ -175,6 +184,7 @@ class DailyLog {
       'contraceptionDoneAt': at.toIso8601String(),
     if (!signs.isEmpty) 'signs': signs.toJson(),
     if (miscarriage) 'miscarriage': true,
+    if (nothingToReport) 'nothingToReport': true,
   };
 
   @override
@@ -188,7 +198,8 @@ class DailyLog {
       other.note == note &&
       other.contraceptionDoneAt == contraceptionDoneAt &&
       other.signs == signs &&
-      other.miscarriage == miscarriage;
+      other.miscarriage == miscarriage &&
+      other.nothingToReport == nothingToReport;
 
   @override
   int get hashCode => Object.hash(
@@ -201,5 +212,6 @@ class DailyLog {
     contraceptionDoneAt,
     signs,
     miscarriage,
+    nothingToReport,
   );
 }
