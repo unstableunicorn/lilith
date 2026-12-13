@@ -15,7 +15,31 @@ enum ReminderAction {
 
   /// Marks today's patch or ring done, without opening the app.
   done,
+
+  /// Saves today as checked in with nothing to report, without opening
+  /// the app.
+  nothing,
+
+  /// Brings the daily reminder back an hour later, without opening the app.
+  later,
+
+  /// Ends the period in progress today, without opening the app.
+  ended,
 }
+
+/// On the daily reminder to log while a period is in progress.
+const List<ReminderAction> periodDailyActions = [
+  ReminderAction.log,
+  ReminderAction.later,
+  ReminderAction.ended,
+];
+
+/// On the daily reminder to log.
+const List<ReminderAction> dailyActions = [
+  ReminderAction.log,
+  ReminderAction.nothing,
+  ReminderAction.later,
+];
 
 /// Every set of buttons a reminder may carry. iOS needs each one registered
 /// before the app starts.
@@ -24,6 +48,8 @@ const List<List<ReminderAction>> reminderActionSets = [
   checkInActions,
   takenActions,
   doneActions,
+  dailyActions,
+  periodDailyActions,
 ];
 
 /// On a pill reminder.

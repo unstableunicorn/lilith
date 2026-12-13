@@ -127,6 +127,23 @@ void main() {
       expect(tabs.logDate, june(7));
     });
 
+    testWidgets('a day marked nothing to report counts as no flow, and '
+        'keeps the period going', (tester) async {
+      Future<void> nothing(int day) => health.apply(
+        (d) => d.withDailyLog(DailyLog(date: june(day), nothingToReport: true)),
+      );
+      await started(7);
+      await bled(7);
+      await nothing(9);
+      await pump(tester);
+      expect(find.byKey(HomeKeys.missedFlow), findsNothing);
+      expect(find.byKey(HomeKeys.periodInProgress), findsOneWidget);
+      await health.apply((d) => d.withoutDailyLog(june(9)));
+      await nothing(8);
+      await tester.pumpAndSettle();
+      expect(find.text("You didn't log your flow yesterday"), findsOneWidget);
+    });
+
     testWidgets('only the days since flow was last logged count', (
       tester,
     ) async {

@@ -261,7 +261,7 @@ class _HomeViewState extends State<_HomeView> {
                 const SizedBox(height: Space.md),
                 FilledButton.tonalIcon(
                   key: HomeKeys.logDay,
-                  onPressed: () => context.read<ShellTabs>().show(ShellTab.log),
+                  onPressed: () => context.read<ShellTabs>().openLog(vm.today),
                   icon: const Icon(Icons.edit_note_rounded),
                   label: const Text('Log flow, symptoms and pain'),
                 ),

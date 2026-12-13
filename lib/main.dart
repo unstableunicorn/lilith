@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:lilith/data/app_lock_repository.dart';
 import 'package:lilith/data/biometrics.dart';
 import 'package:lilith/data/contraception_reminder_repository.dart';
+import 'package:lilith/data/daily_reminder_answers.dart';
 import 'package:lilith/data/device_copy.dart';
 import 'package:lilith/data/device_storage.dart';
 import 'package:lilith/data/encrypted_device_copy.dart';
@@ -550,8 +551,18 @@ class _RootState extends State<_Root> {
                 context.read<SettingsStore>(),
               ),
               dispose: (_, repo) => repo.dispose(),
-              // A new person says how they use Lilith before the tabs.
-              child: const _KeepInStep(child: ModeGate(child: AppShell())),
+              child: Provider(
+                lazy: false,
+                create: (context) => DailyReminderAnswers(
+                  context.read<HealthRepository>(),
+                  context.read<ReminderRepository>(),
+                  context.read<NotificationService>(),
+                  context.read<SettingsStore>(),
+                ),
+                dispose: (_, repo) => repo.dispose(),
+                // A new person says how they use Lilith before the tabs.
+                child: const _KeepInStep(child: ModeGate(child: AppShell())),
+              ),
             ),
           ),
         ),
